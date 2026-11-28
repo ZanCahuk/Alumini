@@ -5,3 +5,6 @@ const api = axios.create({
     timeout: 30000,
 })
 export default api;
+
+export const slikaUrl = (id) =>
+  `${api.defaults.baseURL ?? ""}/slike/prejmi/${id}`;

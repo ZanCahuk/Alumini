@@ -5,7 +5,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloseIcon from "@mui/icons-material/Close";
 import SaveIcon from "@mui/icons-material/Save";
 import api from "../../services/api";
-import { slikaUrl } from "../Slike/SlikeTable";
+import { slikaUrl } from "../../services/api";
 
 // Logične dimenzije platna: shranjene koordinate so vedno v teh enotah,
 // na zaslonu se platno samo skalira, zato je postavitev povsod enaka.

@@ -2,7 +2,7 @@ import { Alert, Box, Button, TextField, Typography } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import api from "../../services/api";
-import { slikaUrl } from "./SlikeTable";
+import { slikaUrl } from "../../services/api";
 
 const UrediSliko = () => {
   const { id } = useParams();

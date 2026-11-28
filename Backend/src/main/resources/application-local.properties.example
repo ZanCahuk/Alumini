@@ -1,2 +1,2 @@
-spring.datasource.username=alumini
-spring.datasource.password=root
+spring.datasource.username=CHANGE_ME
+spring.datasource.password=CHANGE_ME_TO
