@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Paper, Typography } from "@mui/material";
-import api from "../../services/api";
-import { slikaUrl } from "../Slike/SlikeTable";
+import api, { slikaUrl } from "../../services/api";
 
 // Isti logični dimenziji kot v urejevalniku (UrediAlbum.js).
 const PLATNO_W = 1200;
 const PLATNO_H = 800;
 
-export default function AlbumPlatno({ albumId }) {
+// javno: bere iz javnega naslova, ki vrne samo objavljene albume (za zavihek "Objavljeni").
+export default function AlbumPlatno({ albumId, javno = false }) {
     const okvirRef = useRef(null);
     const [merilo, setMerilo] = useState(1);
     const [elementi, setElementi] = useState([]);
@@ -29,23 +29,22 @@ export default function AlbumPlatno({ albumId }) {
         let preklicano = false;
         setNalaganje(true);
         setNapaka(false);
-        Promise.all([api.get("/slike"), api.get(`/albumi/${albumId}/slike`)])
-            .then(([odgovorSlike, odgovorPostavitev]) => {
+        // Slike se naložijo prek slikaUrl(slikaId), zato seznam vseh slik ni potreben.
+        const pot = javno ? `/javno/albumi/${albumId}/slike` : `/albumi/${albumId}/slike`;
+        api.get(pot)
+            .then((odgovor) => {
                 if (preklicano) return;
-                const poId = new Map((odgovorSlike.data || []).map((slika) => [slika.id, slika]));
                 setElementi(
-                    (odgovorPostavitev.data || [])
-                        .map((p, i) => ({
-                            key: i,
-                            slika: poId.get(p.slikaId),
-                            x: p.x,
-                            y: p.y,
-                            w: p.width,
-                            h: p.height,
-                            rotation: p.rotation || 0,
-                            z: p.zIndex,
-                        }))
-                        .filter((el) => el.slika)
+                    (odgovor.data || []).map((p, i) => ({
+                        key: i,
+                        slikaId: p.slikaId,
+                        x: p.x,
+                        y: p.y,
+                        w: p.width,
+                        h: p.height,
+                        rotation: p.rotation || 0,
+                        z: p.zIndex,
+                    }))
                 );
             })
             .catch((error) => {
@@ -58,14 +57,16 @@ export default function AlbumPlatno({ albumId }) {
         return () => {
             preklicano = true;
         };
-    }, [albumId]);
+    }, [albumId, javno]);
 
     const sporocilo = nalaganje
         ? "Nalaganje ..."
         : napaka
             ? "Postavitve albuma ni bilo mogoče naložiti."
             : elementi.length === 0
-                ? "V tem albumu še ni slik. Dodaj jih z gumbom »Uredi album«."
+                ? (javno
+                    ? "V tem albumu še ni slik."
+                    : "V tem albumu še ni slik. Dodaj jih z gumbom »Uredi album«.")
                 : null;
 
     return (
@@ -111,8 +112,8 @@ export default function AlbumPlatno({ albumId }) {
                         }}
                     >
                         <img
-                            src={slikaUrl(el.slika.id)}
-                            alt={el.slika.name || "Slika"}
+                            src={slikaUrl(el.slikaId)}
+                            alt="Slika"
                             draggable={false}
                             style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                         />

@@ -33,6 +33,7 @@ import PhotoOutlinedIcon from "@mui/icons-material/PhotoOutlined";
 import api from "../../services/api";
 import "./Albumi.css";
 import AlbumPlatno from "./AlbumPlatno";
+import AuthTopbar from "../Auth/AuthTopbar";
 
 const VELIKOST_STRANI = 6;
 const PRAZEN_OBRAZEC = { name: "", description: "" };
@@ -155,6 +156,7 @@ export default function Albumi() {
         if (!album) return;
         const novStatus = jeObjavljen(album.status) ? "PRIVATE" : "PUBLIC";
         setMeniSidro(null);
+        if (novStatus === "PUBLIC" && !window.confirm("Album bo viden vsem v zavihku »Objavljeni«, tudi neprijavljenim. Ga objavim?")) return;
         try {
             await api.put(`/albumi/${album.id}`, {
                 id: album.id,
@@ -196,16 +198,7 @@ export default function Albumi() {
         const objavljen = jeObjavljen(aktualniAlbum.status);
         return (
             <Box className="album-page">
-                <Box className="album-topbar">
-                    <Box className="album-brand">
-                        <Avatar className="album-brand-icon"><CollectionsOutlinedIcon /></Avatar>
-                        <Typography variant="h6">Alumini</Typography>
-                    </Box>
-                    <Stack direction="row" spacing={1}>
-                        <Button component={Link} to="/slike" color="inherit">Slike</Button>
-                        <Button color="inherit" variant="contained" disableElevation>Albumi</Button>
-                    </Stack>
-                </Box>
+                <AuthTopbar aktivna="albumi" />
                 <Box className="album-content">
                     <Button startIcon={<ArrowBackIcon />} onClick={() => setIzbranAlbum(null)} className="back-button">
                         Nazaj na albume
@@ -215,12 +208,25 @@ export default function Albumi() {
                     <Typography variant="h4" className="album-title">{aktualniAlbum.name}</Typography>
                     <Typography color="text.secondary">{aktualniAlbum.description || "Brez opisa"}</Typography>
                     </Box>
-                        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                        <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end" }}>
                             <Chip
                                 icon={objavljen ? <PublicIcon /> : <LockOutlinedIcon />}
                                 label={objavljen ? "Objavljen" : "Zaseben"}
                                 color={objavljen ? "success" : "default"}
                             />
+                            <Button
+                                variant="outlined"
+                                color={objavljen ? "inherit" : "success"}
+                                startIcon={objavljen ? <LockOutlinedIcon /> : <PublicIcon />}
+                                onClick={() => preklopiObjavo(aktualniAlbum)}
+                            >
+                                {objavljen ? "Prekliči objavo" : "Objavi"}
+                            </Button>
+                            {objavljen && (
+                                <Button component={Link} to={`/objavljeni/${aktualniAlbum.id}`} startIcon={<PublicIcon />}>
+                                    Javni ogled
+                                </Button>
+                            )}
                             <Button
                                 variant="contained"
                                 startIcon={<EditOutlinedIcon />}
@@ -238,16 +244,7 @@ export default function Albumi() {
 
     return (
         <Box className="album-page">
-            <Box className="album-topbar">
-                <Box className="album-brand">
-                    <Avatar className="album-brand-icon"><CollectionsOutlinedIcon /></Avatar>
-                    <Typography variant="h6">Alumini</Typography>
-                </Box>
-                <Stack direction="row" spacing={1}>
-                    <Button component={Link} to="/slike" color="inherit">Slike</Button>
-                    <Button color="inherit" variant="contained" disableElevation>Albumi</Button>
-                </Stack>
-            </Box>
+            <AuthTopbar aktivna="albumi" />
 
             <Box className="album-content">
                 <Box className="album-heading-row">
