@@ -179,3 +179,125 @@ Kot uporabnik želim na domači strani videti svoje naložene slike in z njimi u
 | ID | US-02 |
 | Odgovorni član | Žiga |
 | Vloga | Uporabnik |
+
+# US-03 – Registracija uporabnika
+
+| Atribut | Vrednost |
+| :--- | :--- |
+| **ID** | US-03 |
+| **Odgovorni član** | Žiga |
+| **Vloga** | Neregistriran uporabnik (Gost) |
+
+### Uporabniška zgodba
+Kot neregistriran uporabnik se želim registrirati v sistem z uporabniškim imenom, e-poštnim naslovom in geslom, da si ustvarim uporabniški račun in pridobim takojšen dostop do aplikacije.
+
+### Sprejemni kriteriji (Acceptance Criteria)
+
+* **AC-01: Uspešna registracija**
+  * **Given:** Uporabnik je na registracijskem obrazcu (`Register.jsx` ali preklop *"Registracija"* v `Login.jsx`) in vnese veljavne, še nezasedene podatke (uporabniško ime 3–30 znakov, veljaven e-poštni naslov, geslo 6–100 znakov).
+  * **When:** Uporabnik potrdi registracijo (`POST /api/auth/register`).
+  * **Then:** Zaledni sistem ustvari uporabnika v tabeli `users`, geslo šifrira z algoritmom BCrypt, zapiše `casKreiranja` ter vrne status `201 Created` z žetonom JWT in podatki `UserDto`. Frontend shrani `token` v `localStorage`, posodobi `AuthContext` in uporabnika preusmeri v aplikacijo (`/profil` oziroma `/slike`).
+
+* **AC-02: Zasedeno uporabniško ime ali e-poštni naslov**
+  * **Given:** Uporabnik vnese uporabniško ime ali e-pošto, ki že obstaja v bazi (`existsByUsername` ali `existsByEmail` vrne `true`).
+  * **When:** Uporabnik potrdi registracijo.
+  * **Then:** Zaledni sistem vrne status `409 Conflict`, čelni del pa prikaže sporočilo o napaki (*"Uporabniško ime je že zasedeno"* ali *"E-pošta je že registrirana"*).
+
+* **AC-03: Neveljaven format vhodnih podatkov**
+  * **Given:** Uporabnik izpolnjuje registracijski obrazec.
+  * **When:** Uporabnik pusti obvezna polja prazna ali krši omejitve (`@Size`, `@Email`, `@NotBlank`).
+  * **Then:** Sistem zavrne zahtevek (`400 Bad Request`) in uporabniku prikaže opozorilo *"Registracija ni uspela (preveri vnos)"*.
+
+### Podrobnosti implementacije
+* **Backend (`AuthController`, `User`, `UserDao`, `RegisterRequest`):** Javna končna točka `POST /api/auth/register` preveri unikatnost uporabniškega imena in e-pošte, šifrira geslo z `BCryptPasswordEncoder` in prek `JwtService` ustvari JWT žeton.
+* **Frontend (`Register.jsx`, `Login.jsx`, `AuthContext.jsx`):** Funkcija `register(username, email, password)` iz `AuthContext` pošlje zahtevek na `/api/auth/register`, shrani prejeti JWT žeton v `localStorage` in nastavi prijavljenega uporabnika. Na voljo sta samostojna komponenta `Register.jsx` in preklopni način v `Login.jsx`.
+
+### Podnaloge (Sub-issues)
+
+| ID | Naziv podnaloge | Odgovorni član | Opis |
+| :--- | :--- | :--- | :--- |
+| **TASK-01** | Podatkovni sloj in validacijski DTO-ji | Žiga | Implementacija entitete `User`, vmesnika `UserDao` ter razredov `RegisterRequest`, `UserDto` in `AuthResponse`. |
+| **TASK-02** | Registracijska API pot in varnost | Žiga | Implementacija `POST /api/auth/register` v `AuthController`, BCrypt kodiranje gesel in generiranje JWT žetona v `JwtService`. |
+| **TASK-03** | Obrazci za registracijo | Žiga | Implementacija funkcije `register` v `AuthContext.jsx` ter obrazcev `Register.jsx` in `Login.jsx` s prikazom validacijskih napak. |
+
+---
+
+# US-04 – Prijava uporabnika
+
+| Atribut | Vrednost |
+| :--- | :--- |
+| **ID** | US-04 |
+| **Odgovorni član** | Žiga |
+| **Vloga** | Registriran uporabnik |
+
+### Uporabniška zgodba
+Kot registriran uporabnik se želim prijaviti v sistem s svojim uporabniškim imenom in geslom, da lahko dostopam do svojega profila in vsebin aplikacije.
+
+### Sprejemni kriteriji (Acceptance Criteria)
+
+* **AC-01: Uspešna prijava**
+  * **Given:** Uporabnik ima registriran račun in se nahaja na strani `/prijava`.
+  * **When:** Uporabnik vnese pravilno uporabniško ime in geslo ter potrdi obrazec (`POST /api/auth/login`).
+  * **Then:** Zaledni sistem preveri geslo (`passwordEncoder.matches`), vrne `200 OK` z žetonom JWT in `UserDto`. Frontend shrani `token` v `localStorage`, nastavi stanje `user` in uporabnika preusmeri na `/slike`, v zgornji vrstici (`AuthTopbar`) pa se namesto gumba *"Prijava"* prikaže gumb z uporabniškim imenom.
+
+* **AC-02: Napačno uporabniško ime ali geslo**
+  * **Given:** Uporabnik je na prijavnem obrazcu.
+  * **When:** Uporabnik vnese neobstoječe uporabniško ime ali napačno geslo.
+  * **Then:** Zaledni sistem vrne `401 Unauthorized`, čelni del pa prikaže rdeče obvestilo `Alert` (*"Napačno uporabniško ime ali geslo"* oziroma *"Prijava ni uspela"*).
+
+* **AC-03: Prazna prijavna polja**
+  * **Given:** Uporabnik je na prijavnem obrazcu.
+  * **When:** Uporabnik poskuša oddati prazen obrazec.
+  * **Then:** Atribut `required` na poljih in anotacija `@NotBlank` preprečita oddajo brez vnesenih podatkov.
+
+### Podrobnosti implementacije
+* **Backend (`AuthController`, `SecurityConfig`, `JwtService`):** Brezstanjska (`STATELESS`) avtentikacija na poti `POST /api/auth/login` preveri geslo z BCrypt in izda JWT žeton.
+* **Frontend (`AuthContext.jsx`, `Login.jsx`, `AuthButton.jsx`):** `AuthProvider` hrani stanje `user` in `loading`. Komponenta `AuthButton` v zgornji navigaciji (`AuthTopbar`) dinamično preklaplja med povezavo na `/prijava` in povezavo na `/profil` z ikono `PersonOutlineIcon` ter imenom prijavljenega uporabnika.
+
+### Podnaloge (Sub-issues)
+
+| ID | Naziv podnaloge | Odgovorni član | Opis |
+| :--- | :--- | :--- | :--- |
+| **TASK-01** | Zaledna avtentikacija in JWT filter | Žiga | Implementacija `POST /api/auth/login`, `SecurityConfig`, `JwtService` in `JwtAuthFilter`. |
+| **TASK-02** | Prijavni vmesnik in `AuthContext` | Žiga | Izdelava `AuthProvider`, komponente `Login.jsx` in dinamičnega gumba `AuthButton.jsx` v `AuthTopbar.jsx`. |
+
+---
+
+# US-05 – Ogled uporabniškega profila in odjava
+
+| Atribut | Vrednost |
+| :--- | :--- |
+| **ID** | US-05 |
+| **Odgovorni član** | Žiga |
+| **Vloga** | Registriran uporabnik |
+
+### Uporabniška zgodba
+Kot prijavljen uporabnik želim pregledati svoj uporabniški profil in imeti možnost odjave, da imam vpogled v svoje osnovne podatke o računu ter nadzor nad svojo sejo.
+
+### Sprejemni kriteriji (Acceptance Criteria)
+
+* **AC-01: Prikaz podatkov profila in ohranitev seje**
+  * **Given:** Uporabnik je prijavljen in ima v `localStorage` shranjen veljaven JWT žeton.
+  * **When:** Uporabnik odpre stran `/profil` ali osveži spletno stran.
+  * **Then:** `AuthProvider` ob zagonu pokliče `GET /api/auth/me` z glavo `Authorization: Bearer <token>`, `JwtAuthFilter` potrdi žeton, komponenta `Profile.jsx` pa prikaže uporabniško ime (`user.username`), e-pošto (`user.email`) ter datum registracije (`user.casKreiranja`), oblikovan v slovenskem formatu (`sl-SI`).
+
+* **AC-02: Dostop neprijavljenega uporabnika**
+  * **Given:** Uporabnik ni prijavljen (`user` je `null`) ali je njegov žeton v `localStorage` potekel/neveljaven (`401 Unauthorized`).
+  * **When:** Uporabnik poskuša odpreti `/profil`.
+  * **Then:** Frontend odstrani neveljaven `token` iz `localStorage`, komponenta `Profile.jsx` pa uporabnika prek `<Navigate to="/prijava" replace />` samodejno preusmeri na prijavno stran.
+
+* **AC-03: Odjava uporabnika**
+  * **Given:** Uporabnik se nahaja na strani svojega profila (`/profil`).
+  * **When:** Uporabnik klikne rdeči gumb *"Odjava"* (`LogoutIcon`).
+  * **Then:** Funkcija `logout()` izbriše `token` iz `localStorage` in nastavi `user` na `null`, kar samodejno sproži preusmeritev na `/prijava`.
+
+### Podrobnosti implementacije
+* **Backend (`AuthController`, `JwtAuthFilter`, `SecurityConfig`):** Zaščitena pot `GET /api/auth/me` (`.authenticated()`) uporablja `JwtAuthFilter` za branje glave `Authorization: Bearer ` in vrača izključno varen objekt `UserDto` brez gesla.
+* **Frontend (`AuthContext.jsx` & `Profile.jsx`):** `useEffect` v `AuthProvider` ob vsakem nalaganju aplikacije sinhronizira stanje uporabnika prek `/api/auth/me`. Komponenta `Profile.jsx` počaka na konec nalaganja (`if (loading) return null`), preusmeri neprijavljene uporabnike (`Navigate`), izpiše podatke računa in omogoča odjavo prek `logout()`.
+
+### Podnaloge (Sub-issues)
+
+| ID | Naziv podnaloge | Odgovorni član | Opis |
+| :--- | :--- | :--- | :--- |
+| **TASK-01** | Zaščitena končna točka `/api/auth/me` | Žiga | Implementacija metode `me` v `AuthController`, zaščita poti v `SecurityConfig` in preslikava `User` -> `UserDto`. |
+| **TASK-02** | Stran profila, ohranitev seje in odjava | Žiga | Implementacija `useEffect` preverjanja seje in `logout()` v `AuthContext.jsx` ter izdelava komponente `Profile.jsx` z zaščito poti (`Navigate`). |

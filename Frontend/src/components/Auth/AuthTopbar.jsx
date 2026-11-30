@@ -16,7 +16,6 @@ export default function AuthTopbar({ aktivna = "profil" }) {
             {naslov}
         </Button>
     );
-
     return (
         <Box className="album-topbar">
             <Box className="album-brand">

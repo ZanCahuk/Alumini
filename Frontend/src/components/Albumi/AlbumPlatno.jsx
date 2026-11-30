@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Paper, Typography } from "@mui/material";
-import api, { slikaUrl } from "../../services/api";
+import api from "../../services/api";
+import { slikaUrl } from "../../services/api";
 
 // Isti logični dimenziji kot v urejevalniku (UrediAlbum.js).
 const PLATNO_W = 1200;
