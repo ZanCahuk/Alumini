@@ -3,10 +3,17 @@ package com.example.alumini.rest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.HttpStatus;
+
 import com.example.alumini.dao.AlbumiDao;
+import com.example.alumini.dao.UserDao;
 import com.example.alumini.vao.Albumi;
+
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import com.example.alumini.vao.User;
 
 @CrossOrigin(origins = "http://localhost:3000")
 @RestController
@@ -15,8 +22,17 @@ public class AlbumiController {
     @Autowired
     private AlbumiDao dao;
 
+    @Autowired
+    private UserDao userDao;
+
     @PostMapping("/albumi")
-    public void addAlbumi(@RequestBody Albumi a) {
+        public void addAlbumi(@RequestBody Albumi a, Authentication authentication) {
+        if (authentication == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Za ustvarjanje albuma se moraš prijaviti");
+        }
+        User lastnik = userDao.findByUsername(authentication.getName())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Uporabnik ne obstaja"));
+        a.setLastnik(lastnik);
         dao.save(a);
     }
 
@@ -48,7 +64,10 @@ public PagedModel<Albumi> iskanje(
     @PutMapping("/albumi/{id}")
     public Albumi updateAlbumi(@PathVariable("id") Integer id,
                                @RequestBody Albumi a) {
+        Albumi obstojec = dao.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Album ne obstaja"));
         a.setId(id);
+        a.setLastnik(obstojec.getLastnik());
         return dao.save(a);
     }
 
