@@ -301,3 +301,60 @@ Kot prijavljen uporabnik želim pregledati svoj uporabniški profil in imeti mo�
 | :--- | :--- | :--- | :--- |
 | **TASK-01** | Zaščitena končna točka `/api/auth/me` | Žiga | Implementacija metode `me` v `AuthController`, zaščita poti v `SecurityConfig` in preslikava `User` -> `UserDto`. |
 | **TASK-02** | Stran profila, ohranitev seje in odjava | Žiga | Implementacija `useEffect` preverjanja seje in `logout()` v `AuthContext.jsx` ter izdelava komponente `Profile.jsx` z zaščito poti (`Navigate`). |
+
+
+# US-06 – Objava albuma
+
+| Atribut | Vrednost |
+| :--- | :--- |
+| **ID** | US-06 |
+| **Odgovorni član** | Žan |
+| **Vloga** | Uporabnik (lastnik albuma); javni ogled: kdorkoli, tudi gost |
+| **Povezani primeri uporabe** | PU10 Objava albuma, PU11 Feed, PU12 Iskanje albuma, PU13 Ogled albuma |
+
+### Uporabniška zgodba
+Kot uporabnik želim svoj album objaviti (in objavo preklicati), da ga lahko vidijo tudi drugi v zavihku »Objavljeni«, album, ki ga ne objavim, pa ostane zaseben.
+
+### Sprejemni kriteriji (Acceptance Criteria)
+
+* **AC-01: Uspešna objava albuma**
+  * **Given:** Uporabnik ima odprt zaseben album (status `PRIVATE`, oznaka »Zaseben«).
+  * **When:** Uporabnik klikne »Objavi« in v pogovornem oknu potrdi objavo.
+  * **Then:** Frontend pošlje `PUT /albumi/{id}` s statusom `PUBLIC`, album dobi oznako »Objavljen« in gumb »Prekliči objavo«, prikaže se povezava na javni ogled, album pa se pojavi na seznamu `/objavljeni`.
+
+* **AC-02: Uporabnik objavo prekliče v pogovornem oknu**
+  * **Given:** Uporabnik je kliknil »Objavi« na zasebnem albumu in se prikaže potrditev »Album bo viden vsem v zavihku »Objavljeni«, tudi neprijavljenim. Ga objavim?«.
+  * **When:** Uporabnik potrditev zavrne.
+  * **Then:** Zahtevek ni poslan, album ostane `PRIVATE` in se ne pojavi v zavihku »Objavljeni«.
+
+* **AC-03: Napaka pri objavi (strežnik ni dosegljiv)**
+  * **Given:** Uporabnik je potrdil objavo, strežnik pa ni dosegljiv ali vrne napako.
+  * **When:** Zahtevek `PUT /albumi/{id}` ne uspe.
+  * **Then:** Frontend prikaže sporočilo »Stanja objave ni bilo mogoče spremeniti.«, album v vmesniku ostane zaseben.
+
+* **AC-04: Preklic objave**
+  * **Given:** Uporabnik ima objavljen album (status `PUBLIC`).
+  * **When:** Uporabnik klikne »Prekliči objavo« (ali v meniju »Naredi zasebnega«).
+  * **Then:** Status albuma postane `PRIVATE`, album izgine iz zavihka »Objavljeni«, `GET /javno/albumi/{id}` pa zanj vrne `404 Not Found`.
+
+* **AC-05: Javni ogled objavljenega in zasebnega albuma**
+  * **Given:** Obiskovalec (tudi neprijavljen) obstaja in v sistemu je objavljen album A ter zaseben album B.
+  * **When:** Obiskovalec odpre `/objavljeni/{id}` za album A, nato za album B (ali za neobstoječ id).
+  * **Then:** Za A prikaže ime, opis, oznako »Objavljen« in postavitev slik samo za branje (`GET /javno/albumi/{id}` in `/{id}/slike` vrneta `200 OK`). Za B in neobstoječ id vrne `404 Not Found`, vmesnik pa prikaže »Album ni na voljo«, tako da se obstoj zasebnega albuma ne razkrije.
+
+* **AC-06: Iskanje po objavljenih albumih**
+  * **Given:** Obiskovalec je na zavihku »Objavljeni« in obstaja več kot 6 objavljenih albumov.
+  * **When:** Obiskovalec vpiše del imena ali opisa albuma (`GET /javno/albumi?q=...&page=0&size=6`).
+  * **Then:** Prikazani so samo objavljeni albumi, katerih ime ali opis vsebuje niz (neodvisno od velikosti črk), največ 6 na stran, najnovejši prvi. Če ni zadetka, se prikaže »Ni najdenih albumov«, če sploh ni objavljenih albumov, pa »Še ni objavljenih albumov«.
+
+### Podrobnosti implementacije
+* **Backend (`JavniAlbumiController`, `AlbumiDao`, `Albumi`):** Status albuma je niz `PUBLIC` ali `PRIVATE`. Javni del (`/javno/albumi`, `/{id}`, `/{id}/slike`) vrača samo albume s statusom `PUBLIC`, ostale obravnava kot neobstoječe (`404`). Iskanje poteka z `AlbumiDao.iskanjeObjavljenih`. `SecurityConfig` dovoli `GET /javno/**` brez prijave.
+* **Frontend (`Albumi.jsx`, `Objavljeni.jsx`, `ObjavljenAlbum.jsx`):** Gumb »Objavi« / »Prekliči objavo« (`preklopiObjavo`) pošlje `PUT /albumi/{id}` z novim statusom. `Objavljeni.jsx` prikaže mrežo kartic z iskanjem in paginacijo, `ObjavljenAlbum.jsx` pa javni ogled samo za branje.
+
+### Podnaloge (Sub-issues)
+
+| ID | Naziv podnaloge | Odgovorni član | Opis |
+| :--- | :--- | :--- | :--- |
+| **TASK-01** | Javni API za objavljene albume | Žan | `JavniAlbumiController` (`/javno/albumi`), iskanje `iskanjeObjavljenih` v `AlbumiDao`, `404` za zasebne albume. |
+| **TASK-02** | Gumb za objavo in preklic objave | Žan | `preklopiObjavo` v `Albumi.jsx` s potrditvenim oknom, oznaka »Objavljen« / »Zaseben«, sporočilo ob napaki. |
+| **TASK-03** | Zavihek »Objavljeni« in javni ogled | Žan | `Objavljeni.jsx` (iskanje, paginacija, prazna stanja) in `ObjavljenAlbum.jsx` (ogled samo za branje). |
