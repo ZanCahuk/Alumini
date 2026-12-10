@@ -29,6 +29,15 @@ public class User {
 
     private LocalDateTime casKreiranja = LocalDateTime.now();
 
+    // Obstoječi uporabniki imajo v teh stolpcih null, zato ne primitivni tipi:
+    // null vloga pomeni USER, null blokiran pomeni false.
+    @Enumerated(EnumType.STRING)
+    private Vloga vloga = Vloga.USER;
+
+    private Boolean blokiran = false;
+
+    private String razlogBlokade;
+
 
     public User(String username, String email, String password){
 
@@ -37,5 +46,17 @@ public class User {
         this.password = password;
     }
 
-    
+    public Vloga dejanskaVloga() {
+        return vloga == null ? Vloga.USER : vloga;
+    }
+
+    public boolean jeAdmin() {
+        return dejanskaVloga() == Vloga.ADMIN;
+    }
+
+    public boolean jeBlokiran() {
+        return Boolean.TRUE.equals(blokiran);
+    }
+
+
 }
