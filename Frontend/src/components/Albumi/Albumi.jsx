@@ -246,7 +246,7 @@ export default function Albumi() {
     return (
         <Box className="album-page">
             <AuthTopbar aktivna="albumi" />
-            <Box className="album-topbar">
+            {/* <Box className="album-topbar">
                 <Box className="album-brand">
                     <Avatar className="album-brand-icon"><CollectionsOutlinedIcon /></Avatar>
                     <Typography variant="h6">Alumini</Typography>
@@ -256,7 +256,7 @@ export default function Albumi() {
                     <Button color="inherit" variant="contained" disableElevation>Albumi</Button>
                     <AuthButton />
                 </Stack>
-            </Box>
+            </Box> */}
 
             <Box className="album-content">
                 <Box className="album-heading-row">
