@@ -20,12 +20,14 @@ Spletna aplikacija za upravljanje zbirke slik in albumov (nalaganje slik, urejan
 6. [Uporabljene tehnologije](#uporabljene-tehnologije)
 7. [Struktura projekta](#struktura-projekta)
 8. [Navodila za nameščanje in zagon](#navodila-za-nameščanje-in-zagon)
-9. [Navodila za razvijalce](#navodila-za-razvijalce)
-10. [Standardi kodiranja](#standardi-kodiranja)
+9. [Testiranje](#testiranje)
+10. [Navodila za razvijalce](#navodila-za-razvijalce)
+11. [Standardi kodiranja](#standardi-kodiranja)
  
 ##### Dokumentacija
 
 - [Uporabniške zgodbe](docs/user-stories.md)
+- [Poročilo o testiranju](testiranje/porocilo_testiranja.md)
 
 ---
 
@@ -100,7 +102,7 @@ Stolpec PU se sklicuje na tabelo pod [diagramom primerov uporabe](#diagram-prime
 | Brisanje in urejanje albuma | sprememba podatkov in odstranitev albuma | – | implementirano (manjka v diagramu) |
 | Feed in iskanje albumov | pregled, iskanje in ogled objavljenih albumov ostalih uporabnikov | PU11–PU13 | načrtovano |
 | Uporabniški profil | ogled profila in urejanje osebnih podatkov | PU14, PU15 | načrtovano |
-| Administracija | urejanje uporabniških profilov in albumov | PU16, PU17 | načrtovano |
+| Administracija | urejanje uporabniških profilov in albumov | PU16, PU17 | implementirano (brez dnevnika sprememb, obveščanja lastnika in zaznave sočasnih sprememb) |
 
 Podroben opis vseh načrtovanih primerov uporabe je v [primeri-uporabe.md](primeri-uporabe.md).
 
@@ -185,8 +187,8 @@ Diagram prikazuje načrtovano različico aplikacije (17 primerov uporabe, 2 akte
 | PU13 | Ogled albuma | Uporabnik | razširja PU11 in PU12 | delno (ogled lastnega albuma s postavitvijo) |
 | PU14 | Ogled profila | Uporabnik | – | načrtovano |
 | PU15 | Urejanje osebnih podatkov | Uporabnik | razširja PU14 | načrtovano |
-| PU16 | Urejanje uporabniških profilov | Administrator | – | načrtovano |
-| PU17 | Urejanje albumov | Administrator | – | načrtovano |
+| PU16 | Urejanje uporabniških profilov | Administrator | – | implementirano (brez dnevnika sprememb in zaznave sočasnih sprememb) |
+| PU17 | Urejanje albumov | Administrator | – | implementirano (brez dnevnika sprememb in obveščanja lastnika) |
 
 V diagramu manjkajo še implementirani funkcionalnosti: brisanje slike, urejanje in brisanje albuma ter urejevalnik postavitve slik v albumu.
 
@@ -414,17 +416,18 @@ Alumini/
 │   ├── pom.xml                       # Maven odvisnosti in nastavitve prevajanja
 │   ├── mvnw, mvnw.cmd                # Maven Wrapper
 │   └── src/
-│       └── main/
-│           ├── java/com/example/alumini/
-│           │   ├── AluminiApplication.java   # vstopna točka
-│           │   ├── CORS_config/              # CorsConfig
-│           │   ├── rest/                     # SlikeController, AlbumiController, AlbumSlikeController, PostavitevDto, HelloController
-│           │   ├── services/                 # poslovna logika (SlikeService: preverjanje in shranjevanje slik)
-│           │   ├── dao/                      # SlikeDao, AlbumiDao, AlbumSlikeDao
-│           │   └── vao/                      # entitete Slike, Albumi, AlbumSlike
-│           └── resources/
-│               ├── application.properties                    # splošne nastavitve (brez gesla)
-│               └── application-local.properties.example      # primer lokalnih podatkov za bazo
+│       ├── main/
+│       │   ├── java/com/example/alumini/
+│       │   │   ├── AluminiApplication.java   # vstopna točka
+│       │   │   ├── CORS_config/              # CorsConfig
+│       │   │   ├── rest/                     # SlikeController, AlbumiController, AlbumSlikeController, PostavitevDto, HelloController
+│       │   │   ├── services/                 # poslovna logika (SlikeService: preverjanje in shranjevanje slik)
+│       │   │   ├── dao/                      # SlikeDao, AlbumiDao, AlbumSlikeDao
+│       │   │   └── vao/                      # entitete Slike, Albumi, AlbumSlike
+│       │   └── resources/
+│       │       ├── application.properties                    # splošne nastavitve (brez gesla)
+│       │       └── application-local.properties.example      # primer lokalnih podatkov za bazo
+│       └── test/java/com/example/alumini/    # unit testi (JUnit 5, Mockito)
 ├── Frontend/                         # React aplikacija
 │   ├── package.json                  # odvisnosti in skripte
 │   ├── .env.example                  # primer okoljskih spremenljivk
@@ -443,6 +446,8 @@ Alumini/
 │   └── Razredni_Diagram.png          # razredni diagram
 ├── docs/
 │   └── user-stories.md               # uporabniške zgodbe
+├── testiranje/
+│   └── porocilo_testiranja.md        # poročilo o unit testiranju zaledja
 ├── docker-compose.yml                # PostgreSQL vsebnik (geslo iz .env)
 ├── .env.example                      # primer .env za Docker (DB_PASSWORD)
 ├── .gitignore
@@ -464,6 +469,8 @@ Alumini/
 | `Frontend/src/components/Slike` | zasloni za pregled, nalaganje in urejanje slik |
 | `Frontend/src/components/Albumi` | zasloni za albume, ogled postavitve (`AlbumPlatno`) in urejevalnik (`UrediAlbum`) |
 | `Frontend/src/components/Routing` | poti aplikacije |
+| `Backend/src/test/java` | unit testi zaledja (glej [Testiranje](#testiranje)) |
+| `testiranje/` | poročilo o testiranju |
 | `Slike/` | slike za dokumentacijo (diagrami) |
 
 ### Podatkovni model
@@ -674,6 +681,30 @@ Skripta `npm start` privzeto odpre **Firefox** (`cross-env BROWSER=firefox`). Č
 | `Module not found: axios` | zaženite `npm install` |
 | slike se ne prikažejo ali nalaganje ne uspe | preverite, ali backend teče in ali je `REACT_APP_BASE_URL` pravilen; backend sprejme datoteke do 30 MB (`spring.servlet.multipart.*`), vmesnik pa do 10 MB |
 | nalaganje se zavrne z »Dovoljene so samo slike« | podprti so samo jpg, jpeg in png |
+
+---
+
+## Testiranje
+
+Dodana je nova mapa z unit testi zaledja in poročilom o testiranju:
+
+- **Unit testi:** `Backend/src/test/java/com/example/alumini/` (JUnit 5 in Mockito; baza je nadomeščena z mocki, zato testi ne potrebujejo PostgreSQL).
+- **Poročilo:** [testiranje/porocilo_testiranja.md](testiranje/porocilo_testiranja.md) – opis testov, odgovorni člani in analiza rezultatov.
+
+| Testni razred | Funkcionalnost | Avtor |
+|---|---|---|
+| `JwtServiceTest` | avtentikacija (JWT žetoni) | Žiga Raus |
+| `UrejanjeAlbumovTest`, `ObjavaAlbumovTest` | urejanje in objava albumov | Žan Čahuk |
+| `AdminUporabnikiControllerTest`, `PraviceTest` | administracija (PU16, PU17) | Uroš Kuhar |
+
+Zagon (v mapi `Backend`):
+
+```powershell
+.\mvnw.cmd test                                   # vsi testi
+.\mvnw.cmd test -Dtest=PraviceTest                # posamezen razred
+```
+
+`AluminiApplicationTests` zažene celotno aplikacijo, zato potrebuje delujočo bazo (`docker compose up -d`) in pravilno nastavljen `application-local.properties`.
 
 ---
 

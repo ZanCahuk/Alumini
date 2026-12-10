@@ -15,7 +15,7 @@ Vsi testi so v mapi `src/test/java/com/example/alumini/`.
 |---|---|---|---|
 | *Žiga Raus* | `JwtServiceTest` | Avtentikacija (JWT žetoni) | 5 |
 | *Žan Čahuk* | `UrejanjeAlbumovTest`, `ObjavaAlbumovTest` | Urejanje albumov, objava albumov | 4 |
-| *Uroš Kuhar* | _dopolniti_ | _dopolniti_ | _dopolniti_ |
+| *Uroš Kuhar* | `AdminUporabnikiControllerTest`, `PraviceTest` | Administracija: urejanje uporabnikov (PU16), pravice za urejanje albumov (PU17) | 11 (13 izvajanj) |
 
 ## 3. Opis testov po članih
 
@@ -94,7 +94,66 @@ Opažanja pri pregledu kode (niso pokrita s testi in niso odpravljena):
    ali lastnika (`SecurityConfig` ima `anyRequest().permitAll()`).
 
 ---
-### 3.3 *Uroš Kuhar*
+### 3.3 *Uroš Kuhar*: `AdminUporabnikiControllerTest` in `PraviceTest`
+
+**Testirana razreda:** `AdminUporabnikiController` (PU16, administrator ureja
+uporabniške profile) in `Pravice` (PU17, kdo sme urejati ali brisati album).
+Administrator lahko uporabniku spremeni ime, e-pošto in vlogo ter ga blokira.
+Blokiran uporabnik se ne more prijaviti, njegovi objavljeni albumi pa niso več
+vidni. Album sme urejati ali brisati samo lastnik ali administrator.
+
+**Lokacija:**
+- `src/test/java/com/example/alumini/rest/AdminUporabnikiControllerTest.java`
+- `src/test/java/com/example/alumini/security/PraviceTest.java`
+
+**Zagon:** `.\mvnw.cmd test -Dtest=AdminUporabnikiControllerTest,PraviceTest`
+**Uporabljene anotacije:** `@Test`, `@ParameterizedTest`, `@NullAndEmptySource`,
+`@ValueSource`, `@BeforeEach`, `@DisplayName`, `@ExtendWith(MockitoExtension.class)`,
+`@Mock`, `@InjectMocks`
+
+Pri `AdminUporabnikiControllerTest` je baza (`UserDao`) nadomeščena z Mockito
+mockom. Prijavljenega administratorja predstavlja `TestingAuthenticationToken`
+z vlogo `ROLE_ADMIN`. Razred `Pravice` nima odvisnosti, zato ga testiramo
+neposredno, brez mockov. Pri vsakem negativnem testu preverimo tudi, da se
+nič ni shranilo (`verify(userDao, never()).save(...)`).
+
+| # | Razred in metoda | Vrsta | Kaj preverja | Zakaj je pomembno |
+|---|---|---|---|---|
+| 1 | `AdminUporabnikiControllerTest.blokadaZRazlogomUspe` | pozitiven | Blokada z razlogom in novo ime se shranita, presledki se odstranijo, odgovor je `UserDto` z novim stanjem, geslo ostane nespremenjeno. | Jedro PU16: administrator uredi profil in blokira račun. |
+| 2 | `AdminUporabnikiControllerTest.zadnjiAdministratorObdrziVlogo` | negativen | Odvzem vloge edinemu administratorju vrne 409, vloga ostane ADMIN. | PU16, tok 5b: brez administratorja nihče ne bi mogel upravljati aplikacije. |
+| 3 | `AdminUporabnikiControllerTest.zasedenaEposta` | negativen | E-pošta, ki jo že uporablja drug uporabnik, vrne 409. | E-pošta mora ostati enolična. |
+| 4 | `AdminUporabnikiControllerTest.blokadaBrezRazloga` | negativen, parametriziran (3 primeri) | Blokada z razlogom `null`, `""` ali `"   "` vrne 400, uporabnik ostane neblokiran. | PU16, tok 5a: blokada zahteva razlog. |
+| 5 | `AdminUporabnikiControllerTest.blokadaSamegaSebe` | negativen | Administrator, ki blokira samega sebe, dobi 409. | Administrator se ne sme po pomoti zakleniti iz aplikacije. |
+| 6 | `AdminUporabnikiControllerTest.neobstojecUporabnik` | negativen | Urejanje neobstoječega uporabnika vrne 404. | Izjema iz PU16: profil je bil vmes izbrisan. |
+| 7 | `PraviceTest.lastnikSmeUrejati` | pozitiven | Lastnik sme urejati svoj album. | Lastnik ne sme biti po nepotrebnem zavrnjen. |
+| 8 | `PraviceTest.administratorSmeUrejatiTujAlbum` | pozitiven | Administrator sme urejati album drugega uporabnika. | Jedro PU17. |
+| 9 | `PraviceTest.drugUporabnikNeSmeUrejati` | negativen | Drug navaden uporabnik pri tujem albumu dobi 403. | Varnost: nihče ne sme spreminjati tujih albumov. |
+| 10 | `PraviceTest.albumBrezLastnika` | negativen | Album brez lastnika (iz časa pred uvedbo lastništva) lahko ureja samo administrator. | Robni primer starih podatkov v bazi. |
+| 11 | `PraviceTest.neprijavljenNeSmeUrejati` | negativen | Neprijavljen obiskovalec dobi 401. | Urejanje zahteva prijavo. |
+
+**Rezultat zagona (10. 12. 2026):**
+
+```
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 -- in com.example.alumini.rest.AdminUporabnikiControllerTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 -- in com.example.alumini.security.PraviceTest
+BUILD SUCCESS
+```
+
+**Analiza:** uspešnih 13 od 13 izvajanj (11 testnih metod; parametriziran test
+se izvede trikrat). S testi nismo odkrili napake v kodi, popravki niso bili
+potrebni. Testi potrjujejo, da kontroler zavrne vse neveljavne spremembe iz
+PU16 (zadnji administrator, zasedena e-pošta, blokada brez razloga, blokada
+samega sebe) in da se ob zavrnitvi v bazo nič ne zapiše.
+
+Z implementacijo PU16 in PU17 je odpravljeno opažanje 2 iz razdelka 3.2:
+urejanje, brisanje in shranjevanje postavitve albuma zdaj preverjajo prijavo in
+lastnika (to pokriva `PraviceTest`). Zato smo Žanove teste
+`UrejanjeAlbumovTest` dopolnili z dodatnim argumentom (prijavljen
+administrator), sicer se ne bi prevedli.
+
+Omejitve: testi ne pokrivajo `SecurityConfig` (pravilo, da je `/api/admin/**`
+dostopen samo administratorju) in `JwtAuthFilter` (blokiran uporabnik s
+še veljavnim žetonom ni več prijavljen). To smo preverili ročno v aplikaciji.
 
 
 
@@ -102,7 +161,8 @@ Opažanja pri pregledu kode (niso pokrita s testi in niso odpravljena):
 
 - Žiga Raus: 5 testov, vsi uspešni.
 - Žan Čahuk: 4 testi, vsi uspešni.
-- Uroš Kuhar: _dopolniti_.
+- Uroš Kuhar: 11 testov (13 izvajanj), vsi uspešni.
 
-S testi, ki so jih napisali Žiga in Žan, nismo odkrili napak v kodi. Opažanji
-iz razdelka 3.2 sta predlog za izboljšavo, ne napaka, ki bi jo odkril test.
+S testi nismo odkrili napak v kodi. Opažanji iz razdelka 3.2 sta predlog za
+izboljšavo, ne napaka, ki bi jo odkril test. Opažanje 2 je odpravljeno z
+implementacijo PU16 in PU17 (glej razdelek 3.3).
