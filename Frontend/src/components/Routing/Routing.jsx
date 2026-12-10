@@ -9,6 +9,8 @@ import Albumi from "../Albumi/Albumi";
 import UrediAlbum from "../Albumi/UrediAlbum";
 import Objavljeni from "../Albumi/Objavljeni";
 import ObjavljenAlbum from "../Albumi/ObjavljenAlbum";
+import AdminUporabniki from "../Admin/AdminUporabniki";
+import AdminAlbumi from "../Admin/AdminAlbumi";
 import PageNotFound from "../PageNotFound/PageNotFound";
 
 export default function Routing() {
@@ -24,6 +26,8 @@ export default function Routing() {
             <Route path="/slike/uredi/:id" element={<UrediSliko />} />
             <Route path="/prijava" element={<Login />} />
             <Route path="/profil" element={<Profile />} />
+            <Route path="/admin/uporabniki" element={<AdminUporabniki />} />
+            <Route path="/admin/albumi" element={<AdminAlbumi />} />
             <Route path="*" element={<PageNotFound />} />
         </Routes>
     );

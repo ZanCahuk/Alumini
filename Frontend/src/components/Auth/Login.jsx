@@ -35,6 +35,7 @@ export default function Login() {
         } catch (err) {
             setNapaka(
                 err.response?.data?.message ||
+                (!registracija && err.response?.status === 403 ? "Račun je blokiran" : "") ||
                 (registracija ? "Registracija ni uspela (preveri vnos)" : "Prijava ni uspela")
             );
         } finally {

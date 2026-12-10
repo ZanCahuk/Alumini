@@ -36,8 +36,11 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  // Samo za prikaz (meni, admin strani). Prava zaščita je na backendu.
+  const jeAdmin = user?.vloga === "ADMIN";
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, jeAdmin, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );
