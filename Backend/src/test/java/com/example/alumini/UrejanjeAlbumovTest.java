@@ -14,6 +14,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -39,6 +41,9 @@ class UrejanjeAlbumovTest {
     private User lastnik;
     private Albumi album;
 
+    // Urejanje je dovoljeno lastniku ali administratorju; testi tečejo kot administrator.
+    private final Authentication admin = new TestingAuthenticationToken("admin", null, "ROLE_ADMIN");
+
     // Pred vsakim testom pripravimo svež album z lastnikom.
     @BeforeEach
     void pripravi() {
@@ -57,7 +62,7 @@ class UrejanjeAlbumovTest {
         // Zahtevek namenoma nosi napačen ID in nima lastnika.
         Albumi sprememba = new Albumi(99, "Novo ime", "Nov opis", "PRIVATE");
 
-        Albumi rezultat = albumiController.updateAlbumi(1, sprememba);
+        Albumi rezultat = albumiController.updateAlbumi(1, sprememba, admin);
 
         assertEquals(1, rezultat.getId());
         assertEquals("Novo ime", rezultat.getName());
@@ -75,7 +80,7 @@ class UrejanjeAlbumovTest {
         List<PostavitevDto> postavitev = List.of(new PostavitevDto(5, 10, 20, 300, 200, 0, 1));
 
         ResponseStatusException napaka = assertThrows(ResponseStatusException.class,
-                () -> albumSlikeController.shraniPostavitev(99, postavitev));
+                () -> albumSlikeController.shraniPostavitev(99, postavitev, admin));
 
         assertEquals(HttpStatus.NOT_FOUND, napaka.getStatusCode());
         verify(albumSlikeDao, never()).deleteByAlbumId(anyInt());

@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 
 import com.example.alumini.dao.AlbumiDao;
 import com.example.alumini.dao.UserDao;
+import com.example.alumini.security.Pravice;
 import com.example.alumini.vao.Albumi;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,19 +64,25 @@ public PagedModel<Albumi> iskanje(
 
     @PutMapping("/albumi/{id}")
     public Albumi updateAlbumi(@PathVariable("id") Integer id,
-                               @RequestBody Albumi a) {
+                               @RequestBody Albumi a,
+                               Authentication authentication) {
         Albumi obstojec = dao.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Album ne obstaja"));
+        Pravice.preveriUrejanjeAlbuma(obstojec, authentication);
         a.setId(id);
         a.setLastnik(obstojec.getLastnik());
         return dao.save(a);
     }
 
     @DeleteMapping("/albumi/{id}")
-    public void deleteAlbumi(@PathVariable Integer id) {
-        dao.deleteById(id);
+    public void deleteAlbumi(@PathVariable Integer id, Authentication authentication) {
+        Albumi obstojec = dao.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Album ne obstaja"));
+        Pravice.preveriUrejanjeAlbuma(obstojec, authentication);
+        dao.delete(obstojec);
     }
 
+    // Izbriše albume vseh uporabnikov: v SecurityConfig dovoljeno samo administratorju.
     @DeleteMapping("/albumi")
     public void deleteAllAlbumi() {
         dao.deleteAll();

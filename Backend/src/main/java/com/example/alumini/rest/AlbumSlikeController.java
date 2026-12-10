@@ -3,11 +3,13 @@ package com.example.alumini.rest;
 import com.example.alumini.dao.AlbumSlikeDao;
 import com.example.alumini.dao.AlbumiDao;
 import com.example.alumini.dao.SlikeDao;
+import com.example.alumini.security.Pravice;
 import com.example.alumini.vao.AlbumSlike;
 import com.example.alumini.vao.Albumi;
 import com.example.alumini.vao.Slike;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -38,9 +40,11 @@ public class AlbumSlikeController {
     @PutMapping("/albumi/{id}/slike")
     @Transactional
     public List<PostavitevDto> shraniPostavitev(@PathVariable("id") Integer id,
-                                                @RequestBody List<PostavitevDto> postavitev) {
+                                                @RequestBody List<PostavitevDto> postavitev,
+                                                Authentication authentication) {
         Albumi album = albumiDao.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Album ne obstaja"));
+        Pravice.preveriUrejanjeAlbuma(album, authentication);
 
         dao.deleteByAlbumId(id);
 
