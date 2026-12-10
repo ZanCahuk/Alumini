@@ -55,6 +55,8 @@ public class JavniAlbumiController {
     private Albumi objavljenAlbum(Integer id) {
         return albumiDao.findById(id)
                 .filter(a -> OBJAVLJEN.equals(a.getStatus()))
+                // Album blokiranega uporabnika ni več viden v javnem delu (PU16).
+                .filter(a -> a.getLastnik() == null || !a.getLastnik().jeBlokiran())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Album ni objavljen ali ne obstaja"));
     }
