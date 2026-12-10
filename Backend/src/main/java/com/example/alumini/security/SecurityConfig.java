@@ -34,6 +34,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/me").authenticated()
                 // Objavljeni albumi in njihove slike so javni: vidijo jih tudi neprijavljeni obiskovalci.
                 .requestMatchers(HttpMethod.GET, "/javno/**", "/slike/prejmi/**").permitAll()
+                // Administracija (PU16, PU17). Prvo ujemanje zmaga, zato pred anyRequest().
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                // DELETE /albumi izbriše albume vseh uporabnikov.
+                .requestMatchers(HttpMethod.DELETE, "/albumi").hasRole("ADMIN")
                 .anyRequest().permitAll())
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
