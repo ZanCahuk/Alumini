@@ -49,7 +49,7 @@ export default function UrediAlbum() {
         let preklicano = false;
         Promise.all([
             api.get(`/albumi/${id}`),
-            api.get("/slike"),
+            api.get(`/albumi/${id}/razpolozljive-slike`),
             api.get(`/albumi/${id}/slike`),
         ])
             .then(([odgovorAlbum, odgovorSlike, odgovorPostavitev]) => {

@@ -246,18 +246,6 @@ export default function Albumi() {
     return (
         <Box className="album-page">
             <AuthTopbar aktivna="albumi" />
-            <Box className="album-topbar">
-                <Box className="album-brand">
-                    <Avatar className="album-brand-icon"><CollectionsOutlinedIcon /></Avatar>
-                    <Typography variant="h6">Alumini</Typography>
-                </Box>
-                <Stack direction="row" spacing={1}>
-                    <Button component={Link} to="/slike" color="inherit">Slike</Button>
-                    <Button color="inherit" variant="contained" disableElevation>Albumi</Button>
-                    <AuthButton />
-                </Stack>
-            </Box>
-
             <Box className="album-content">
                 <Box className="album-heading-row">
                     <Box>

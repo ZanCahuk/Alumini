@@ -1,0 +1,616 @@
+diff --git a/Backend/src/main/java/com/example/alumini/dao/AlbumiDao.java b/Backend/src/main/java/com/example/alumini/dao/AlbumiDao.java
+index cb75112..ceaba97 100644
+--- a/Backend/src/main/java/com/example/alumini/dao/AlbumiDao.java
++++ b/Backend/src/main/java/com/example/alumini/dao/AlbumiDao.java
+@@ -1,6 +1,7 @@
+ package com.example.alumini.dao;
+ 
+ import com.example.alumini.vao.Albumi;
++import java.util.List;
+ import org.springframework.data.domain.Page;
+ import org.springframework.data.domain.Pageable;
+ import org.springframework.data.jpa.repository.JpaRepository;
+@@ -9,8 +10,17 @@ import org.springframework.data.repository.query.Param;
+ 
+ public interface AlbumiDao extends JpaRepository<Albumi, Integer> {
+ 
+-    Page<Albumi> findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCase(
+-            String name, String description, Pageable pageable);
++    // Zavihek "Albumi": samo albumi prijavljenega uporabnika.
++    @Query("select a from Albumi a where a.lastnik.username = :lastnik order by a.id")
++    List<Albumi> albumiLastnika(@Param("lastnik") String lastnik);
++
++    @Query("""
++            select a from Albumi a
++            where a.lastnik.username = :lastnik
++              and (lower(a.name) like lower(concat('%', :q, '%'))
++                   or lower(a.description) like lower(concat('%', :q, '%')))
++            """)
++    Page<Albumi> iskanjeLastnika(@Param("lastnik") String lastnik, @Param("q") String q, Pageable pageable);
+ 
+     // Iskanje samo med objavljenimi albumi (zavihek "Objavljeni", viden vsem).
+     // Albumi blokiranih uporabnikov niso vidni (PU16).
+diff --git a/Backend/src/main/java/com/example/alumini/dao/SlikeDao.java b/Backend/src/main/java/com/example/alumini/dao/SlikeDao.java
+index ca77e4a..39a69f3 100644
+--- a/Backend/src/main/java/com/example/alumini/dao/SlikeDao.java
++++ b/Backend/src/main/java/com/example/alumini/dao/SlikeDao.java
+@@ -4,6 +4,8 @@ import com.example.alumini.vao.Slike;
+ import org.springframework.data.domain.Page;
+ import org.springframework.data.domain.Pageable;
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Query;
++import org.springframework.data.repository.query.Param;
+ import java.util.List;
+ import java.util.Optional;
+ // import org.springframework.data.repository.CrudRepository;
+@@ -11,8 +13,16 @@ import java.util.Optional;
+ 
+ public interface SlikeDao extends JpaRepository<Slike, Integer> {
+ 
+-    Page<Slike> findByNameContainingIgnoreCaseOrTypeContainingIgnoreCase(
+-            String name, String type, Pageable pageable);
++    @Query("select s from Slike s where s.lastnik.username = :lastnik order by s.id")
++    List<Slike> slikeLastnika(@Param("lastnik") String lastnik);
++
++    @Query("""
++            select s from Slike s
++            where s.lastnik.username = :lastnik
++              and (lower(s.name) like lower(concat('%', :q, '%'))
++                   or lower(s.type) like lower(concat('%', :q, '%')))
++            """)
++    Page<Slike> iskanjeLastnika(@Param("lastnik") String lastnik, @Param("q") String q, Pageable pageable);
+ 
+     Optional<Slike> findById(Integer Id);
+ 
+diff --git a/Backend/src/main/java/com/example/alumini/rest/AlbumSlikeController.java b/Backend/src/main/java/com/example/alumini/rest/AlbumSlikeController.java
+index c48833e..29d7bb6 100644
+--- a/Backend/src/main/java/com/example/alumini/rest/AlbumSlikeController.java
++++ b/Backend/src/main/java/com/example/alumini/rest/AlbumSlikeController.java
+@@ -7,6 +7,7 @@ import com.example.alumini.security.Pravice;
+ import com.example.alumini.vao.AlbumSlike;
+ import com.example.alumini.vao.Albumi;
+ import com.example.alumini.vao.Slike;
++import org.hibernate.Hibernate;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.security.core.Authentication;
+@@ -14,7 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
+ import org.springframework.web.bind.annotation.*;
+ import org.springframework.web.server.ResponseStatusException;
+ 
++import java.util.LinkedHashMap;
+ import java.util.List;
++import java.util.Map;
++import java.util.Set;
++import java.util.stream.Collectors;
+ 
+ @CrossOrigin(origins = "http://localhost:3000")
+ @RestController
+@@ -30,27 +35,52 @@ public class AlbumSlikeController {
+     private SlikeDao slikeDao;
+ 
+     @GetMapping("/albumi/{id}/slike")
+-    public List<PostavitevDto> getPostavitev(@PathVariable("id") Integer id) {
++    public List<PostavitevDto> getPostavitev(@PathVariable("id") Integer id, Authentication authentication) {
++        dostopniAlbum(id, authentication);
+         return dao.findByAlbumIdOrderByZIndex(id).stream()
+                 .map(PostavitevDto::from)
+                 .toList();
+     }
+ 
++    // Slike za urejevalnik: slike lastnika albuma (tudi ko ureja administrator)
++    // in slike, ki so v albumu že od prej, da se ob shranjevanju ne izgubijo.
++    @GetMapping("/albumi/{id}/razpolozljive-slike")
++    public List<Slike> razpolozljiveSlike(@PathVariable("id") Integer id, Authentication authentication) {
++        Albumi album = dostopniAlbum(id, authentication);
++        String lastnik = album.getLastnikUsername() != null ? album.getLastnikUsername() : authentication.getName();
++
++        Map<Integer, Slike> slike = new LinkedHashMap<>();
++        slikeDao.slikeLastnika(lastnik).forEach(s -> slike.put(s.getId(), s));
++        dao.findByAlbumIdOrderByZIndex(id).forEach(a ->
++                // getSlika() je lazy proxy, ki ga Jackson ne zna serializirati.
++                slike.putIfAbsent(a.getSlika().getId(), Hibernate.unproxy(a.getSlika(), Slike.class)));
++        return List.copyOf(slike.values());
++    }
++
+     // Zamenja celotno postavitev albuma s seznamom, ki ga pošlje urejevalnik.
+     @PutMapping("/albumi/{id}/slike")
+     @Transactional
+     public List<PostavitevDto> shraniPostavitev(@PathVariable("id") Integer id,
+                                                 @RequestBody List<PostavitevDto> postavitev,
+                                                 Authentication authentication) {
+-        Albumi album = albumiDao.findById(id)
+-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Album ne obstaja"));
+-        Pravice.preveriUrejanjeAlbuma(album, authentication);
++        Albumi album = dostopniAlbum(id, authentication);
++
++        // Preberemo pred brisanjem: slike, ki so v albumu že od prej, smejo ostati.
++        Set<Integer> zeVAlbumu = dao.findByAlbumIdOrderByZIndex(id).stream()
++                .map(a -> a.getSlika().getId())
++                .collect(Collectors.toSet());
+ 
+         dao.deleteByAlbumId(id);
+ 
+         List<AlbumSlike> nove = postavitev.stream().map(p -> {
+             Slike slika = slikeDao.findById(p.slikaId())
+                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Slika ne obstaja"));
++            // Tuje slike ni dovoljeno dodati (sicer bi jo lahko kdo objavil).
++            String lastnikAlbuma = album.getLastnikUsername();
++            if (lastnikAlbuma != null && !zeVAlbumu.contains(p.slikaId())
++                    && !lastnikAlbuma.equals(slika.getLastnikUsername())) {
++                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Slika ne pripada lastniku albuma");
++            }
+             AlbumSlike a = new AlbumSlike();
+             a.setAlbum(album);
+             a.setSlika(slika);
+@@ -65,4 +95,11 @@ public class AlbumSlikeController {
+ 
+         return dao.saveAll(nove).stream().map(PostavitevDto::from).toList();
+     }
++
++    private Albumi dostopniAlbum(Integer id, Authentication authentication) {
++        Albumi album = albumiDao.findById(id)
++                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Album ne obstaja"));
++        Pravice.preveriUrejanjeAlbuma(album, authentication);
++        return album;
++    }
+ }
+\ No newline at end of file
+diff --git a/Backend/src/main/java/com/example/alumini/rest/AlbumiController.java b/Backend/src/main/java/com/example/alumini/rest/AlbumiController.java
+index 48637cc..6062adb 100644
+--- a/Backend/src/main/java/com/example/alumini/rest/AlbumiController.java
++++ b/Backend/src/main/java/com/example/alumini/rest/AlbumiController.java
+@@ -33,6 +33,7 @@ public class AlbumiController {
+         }
+         User lastnik = userDao.findByUsername(authentication.getName())
+             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Uporabnik ne obstaja"));
++        a.setId(null); // sicer bi POST z obstoječim id-jem prepisal tuj album
+         a.setLastnik(lastnik);
+         dao.save(a);
+     }
+@@ -43,23 +44,26 @@ public class AlbumiController {
+     // }
+ 
+     @GetMapping("/albumi")
+-    public Iterable<Albumi> getAlbumi() {
+-        return dao.findAll();
++    public Iterable<Albumi> getAlbumi(Authentication authentication) {
++        return dao.albumiLastnika(Pravice.zahtevajPrijavo(authentication));
+     }
+ 
+     @GetMapping("/albumi/{id}")
+-    public Albumi getAlbumi(@PathVariable("id") Integer id) {
+-        return dao.findById(id).get();
++    public Albumi getAlbumi(@PathVariable("id") Integer id, Authentication authentication) {
++        Albumi album = dao.findById(id)
++            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Album ne obstaja"));
++        Pravice.preveriUrejanjeAlbuma(album, authentication);
++        return album;
+     }
+ 
+ @GetMapping("/albumi/iskanje")
+ public PagedModel<Albumi> iskanje(
+         @RequestParam(defaultValue = "") String q,
+-        @PageableDefault(size = 5, sort = "id") Pageable pageable) {
++        @PageableDefault(size = 5, sort = "id") Pageable pageable,
++        Authentication authentication) {
+ 
+     return new PagedModel<>(
+-            dao.findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCase(
+-                    q, q, pageable));
++            dao.iskanjeLastnika(Pravice.zahtevajPrijavo(authentication), q, pageable));
+ }
+ 
+     @PutMapping("/albumi/{id}")
+diff --git a/Backend/src/main/java/com/example/alumini/rest/SlikeController.java b/Backend/src/main/java/com/example/alumini/rest/SlikeController.java
+index 5facf17..9953dc1 100644
+--- a/Backend/src/main/java/com/example/alumini/rest/SlikeController.java
++++ b/Backend/src/main/java/com/example/alumini/rest/SlikeController.java
+@@ -1,6 +1,9 @@
+ package com.example.alumini.rest;
+ 
+ import com.example.alumini.dao.SlikeDao;
++import com.example.alumini.dao.UserDao;
++import com.example.alumini.security.Pravice;
++import com.example.alumini.vao.User;
+ import com.example.alumini.services.SlikeService;
+ import com.example.alumini.vao.Slike;
+ 
+@@ -11,7 +14,9 @@ import org.springframework.data.web.PageableDefault;
+ import org.springframework.data.web.PagedModel;
+ import org.springframework.http.MediaType;
+ import org.springframework.http.ResponseEntity;
+-// import org.springframework.http.HttpStatus;
++import org.springframework.http.HttpStatus;
++import org.springframework.security.core.Authentication;
++import org.springframework.web.server.ResponseStatusException;
+ import org.springframework.web.bind.annotation.*;
+ import org.springframework.web.multipart.MultipartFile;
+ 
+@@ -32,14 +37,21 @@ public class SlikeController {
+     @Autowired
+     private SlikeService slikaService;
+ 
++    @Autowired
++    private UserDao userDao;
++
+     @PostMapping("/upload")
+     public ResponseEntity<Map<String, Object>> uploadImage(
+             @RequestParam("file") MultipartFile file,
+-            @RequestParam(value = "ime", required = false) String ime) {
++            @RequestParam(value = "ime", required = false) String ime,
++            Authentication authentication) {
++
++        User lastnik = userDao.findByUsername(Pravice.zahtevajPrijavo(authentication))
++                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Uporabnik ne obstaja"));
+ 
+         Map<String, Object> odziv = new HashMap<>();
+         try {
+-            Slike s = slikaService.shraniSliko(file, ime);
++            Slike s = slikaService.shraniSliko(file, ime, lastnik);
+             odziv.put("uspelo", true);
+             odziv.put("id", s.getId());
+             odziv.put("ime", s.getName());
+@@ -53,22 +65,26 @@ public class SlikeController {
+     }
+ 
+     @GetMapping
+-    public List<Slike> getSlike() {
+-        return dao.findAll();
++    public List<Slike> getSlike(Authentication authentication) {
++        return dao.slikeLastnika(Pravice.zahtevajPrijavo(authentication));
+     }
+ 
+     @GetMapping("/iskanje")
+     public PagedModel<Slike> iskanje(
+             @RequestParam(defaultValue = "") String q,
+-            @PageableDefault(size = 5, sort = "id") Pageable pageable) {
++            @PageableDefault(size = 5, sort = "id") Pageable pageable,
++            Authentication authentication) {
+         return new PagedModel<>(
+-                dao.findByNameContainingIgnoreCaseOrTypeContainingIgnoreCase(q, q, pageable));
++                dao.iskanjeLastnika(Pravice.zahtevajPrijavo(authentication), q, pageable));
+     }
+ 
+     @GetMapping("/{id}")
+-    public ResponseEntity<Slike> getSlika(@PathVariable Integer id) {
++    public ResponseEntity<Slike> getSlika(@PathVariable Integer id, Authentication authentication) {
+         return dao.findById(id)
+-                .map(ResponseEntity::ok)
++                .map(s -> {
++                    Pravice.preveriDostopDoSlike(s, authentication);
++                    return ResponseEntity.ok(s);
++                })
+                 .orElse(ResponseEntity.notFound().build());
+     }
+ 
+@@ -92,8 +108,10 @@ public class SlikeController {
+     }
+ 
+     @PutMapping("/{id}")
+-    public ResponseEntity<Slike> updateSlika(@PathVariable Integer id,@RequestBody Map<String, String> body) {
++    public ResponseEntity<Slike> updateSlika(@PathVariable Integer id,@RequestBody Map<String, String> body,
++                                             Authentication authentication) {
+         return dao.findById(id).map(s -> {
++            Pravice.preveriDostopDoSlike(s, authentication);
+             String name = body.get("name");
+             if (name != null && !name.isBlank()) {
+                 s.setName(name.trim());
+@@ -103,10 +121,12 @@ public class SlikeController {
+     }
+ 
+     @DeleteMapping("/{id}")
+-    public ResponseEntity<Void> deleteSlika(@PathVariable Integer id) {
+-        if (!dao.existsById(id)) {
++    public ResponseEntity<Void> deleteSlika(@PathVariable Integer id, Authentication authentication) {
++        Optional<Slike> slika = dao.findById(id);
++        if (slika.isEmpty()) {
+             return ResponseEntity.notFound().build();
+         }
++        Pravice.preveriDostopDoSlike(slika.get(), authentication);
+         dao.deleteById(id);
+         return ResponseEntity.noContent().build();
+     }
+diff --git a/Backend/src/main/java/com/example/alumini/security/Pravice.java b/Backend/src/main/java/com/example/alumini/security/Pravice.java
+index 5dc510d..15d58f1 100644
+--- a/Backend/src/main/java/com/example/alumini/security/Pravice.java
++++ b/Backend/src/main/java/com/example/alumini/security/Pravice.java
+@@ -5,6 +5,7 @@ import org.springframework.security.core.Authentication;
+ import org.springframework.web.server.ResponseStatusException;
+ 
+ import com.example.alumini.vao.Albumi;
++import com.example.alumini.vao.Slike;
+ 
+ /** Preverjanje pravic, ki ga ni mogoče izraziti s pravili v SecurityConfig. */
+ public final class Pravice {
+@@ -17,6 +18,22 @@ public final class Pravice {
+                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+     }
+ 
++    /** Vrne uporabniško ime prijavljenega uporabnika ali zavrne zahtevo (401). */
++    public static String zahtevajPrijavo(Authentication auth) {
++        if (auth == null) {
++            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Najprej se prijavi");
++        }
++        return auth.getName();
++    }
++
++    /** Sliko sme videti, urejati ali brisati lastnik ali administrator. */
++    public static void preveriDostopDoSlike(Slike slika, Authentication auth) {
++        String ime = zahtevajPrijavo(auth);
++        if (!jeAdmin(auth) && !ime.equals(slika.getLastnikUsername())) {
++            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Slika ni tvoja");
++        }
++    }
++
+     /**
+      * Album sme urejati ali brisati lastnik ali administrator.
+      * Album brez lastnika (ustvarjen pred uvedbo lastništva) ureja samo administrator.
+diff --git a/Backend/src/main/java/com/example/alumini/security/SecurityConfig.java b/Backend/src/main/java/com/example/alumini/security/SecurityConfig.java
+index d477891..d73929b 100644
+--- a/Backend/src/main/java/com/example/alumini/security/SecurityConfig.java
++++ b/Backend/src/main/java/com/example/alumini/security/SecurityConfig.java
+@@ -34,10 +34,12 @@ public class SecurityConfig {
+                 .requestMatchers("/api/auth/me").authenticated()
+                 // Objavljeni albumi in njihove slike so javni: vidijo jih tudi neprijavljeni obiskovalci.
+                 .requestMatchers(HttpMethod.GET, "/javno/**", "/slike/prejmi/**").permitAll()
+-                // Administracija (PU16, PU17). Prvo ujemanje zmaga, zato pred anyRequest().
+-                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                 // DELETE /albumi izbriše albume vseh uporabnikov.
+                 .requestMatchers(HttpMethod.DELETE, "/albumi").hasRole("ADMIN")
++                // Osebne slike in albumi so samo za prijavljene (lastništvo preverijo kontrolerji).
++                .requestMatchers("/slike", "/slike/**", "/albumi", "/albumi/**").authenticated()
++                // Administracija (PU16, PU17). Prvo ujemanje zmaga, zato pred anyRequest().
++                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                 .anyRequest().permitAll())
+             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+         return http.build();
+diff --git a/Backend/src/main/java/com/example/alumini/services/SlikeService.java b/Backend/src/main/java/com/example/alumini/services/SlikeService.java
+index 3cdff1e..f4f65cc 100644
+--- a/Backend/src/main/java/com/example/alumini/services/SlikeService.java
++++ b/Backend/src/main/java/com/example/alumini/services/SlikeService.java
+@@ -1,6 +1,7 @@
+ package com.example.alumini.services;
+ import com.example.alumini.dao.SlikeDao;
+ import com.example.alumini.vao.Slike;
++import com.example.alumini.vao.User;
+ 
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.stereotype.Service;
+@@ -17,7 +18,7 @@ public class SlikeService {
+     @Autowired 
+     private SlikeDao slikeDao;
+ 
+-    public Slike shraniSliko(MultipartFile file, String ime) throws IOException {
++    public Slike shraniSliko(MultipartFile file, String ime, User lastnik) throws IOException {
+         String original = file.getOriginalFilename();
+         if (original == null || !original.contains(".")) {
+             throw new IOException("Neveljavno ime datoteke.");
+@@ -29,6 +30,7 @@ public class SlikeService {
+         }
+ 
+         Slike nova = new Slike();
++        nova.setLastnik(lastnik);
+         nova.setPodatkiSlike(file.getBytes());
+         nova.setName(ime != null && !ime.isBlank() ? ime : original);
+         nova.setType(koncnica);
+diff --git a/Backend/src/main/java/com/example/alumini/vao/Slike.java b/Backend/src/main/java/com/example/alumini/vao/Slike.java
+index 40ada3b..cab3001 100644
+--- a/Backend/src/main/java/com/example/alumini/vao/Slike.java
++++ b/Backend/src/main/java/com/example/alumini/vao/Slike.java
+@@ -8,6 +8,8 @@ import jakarta.persistence.Entity;
+ import jakarta.persistence.GeneratedValue;
+ import jakarta.persistence.GenerationType;
+ import jakarta.persistence.Id;
++import jakarta.persistence.JoinColumn;
++import jakarta.persistence.ManyToOne;
+ import jakarta.persistence.Lob;
+ import lombok.Data;
+ 
+@@ -29,6 +31,12 @@ public class Slike {
+ 
+     private LocalDateTime datumNalaganja;
+ 
++    // Lastnik slike: sliko vidi in ureja samo on (in administrator).
++    @ManyToOne
++    @JoinColumn(name = "lastnik_id")
++    @JsonIgnore
++    private User lastnik;
++
+ 
+     public Slike( Integer id ,String name, String type, String size, byte[] podatkiSlike){
+         this.id = id;
+@@ -44,4 +52,9 @@ public class Slike {
+ 
+         this.datumNalaganja = LocalDateTime.now();
+     }
++
++    @JsonIgnore
++    public String getLastnikUsername() {
++        return lastnik == null ? null : lastnik.getUsername();
++    }
+ }
+diff --git a/Backend/src/test/java/com/example/alumini/rest/LastnistvoTest.java b/Backend/src/test/java/com/example/alumini/rest/LastnistvoTest.java
+new file mode 100644
+index 0000000..325edb5
+--- /dev/null
++++ b/Backend/src/test/java/com/example/alumini/rest/LastnistvoTest.java
+@@ -0,0 +1,96 @@
++package com.example.alumini.rest;
++
++import com.example.alumini.dao.AlbumSlikeDao;
++import com.example.alumini.dao.AlbumiDao;
++import com.example.alumini.dao.SlikeDao;
++import com.example.alumini.vao.Albumi;
++import com.example.alumini.vao.Slike;
++import com.example.alumini.vao.User;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.InjectMocks;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++import org.springframework.http.HttpStatus;
++import org.springframework.security.authentication.TestingAuthenticationToken;
++import org.springframework.security.core.Authentication;
++import org.springframework.web.server.ResponseStatusException;
++
++import java.util.List;
++import java.util.Optional;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.mockito.Mockito.*;
++
++/** Unit testi: slike in albume vidi samo lastnik (ali administrator). */
++@ExtendWith(MockitoExtension.class)
++class LastnistvoTest {
++
++    @Mock private AlbumiDao albumiDao;
++    @Mock private AlbumSlikeDao albumSlikeDao;
++    @Mock private SlikeDao slikeDao;
++
++    @InjectMocks private AlbumiController albumiController;
++    @InjectMocks private AlbumSlikeController albumSlikeController;
++    @InjectMocks private SlikeController slikeController;
++
++    private final Authentication ana = new TestingAuthenticationToken("ana", null, "ROLE_USER");
++
++    @Test
++    @DisplayName("Tujega albuma ni mogoče odpreti")
++    void tujAlbum() {
++        when(albumiDao.findById(1)).thenReturn(Optional.of(album("bor")));
++
++        assertStatus(HttpStatus.FORBIDDEN, () -> albumiController.getAlbumi(1, ana));
++    }
++
++    @Test
++    @DisplayName("Tuje slike ni mogoče izbrisati")
++    void brisanjeTujeSlike() {
++        when(slikeDao.findById(5)).thenReturn(Optional.of(slika("bor")));
++
++        assertStatus(HttpStatus.FORBIDDEN, () -> slikeController.deleteSlika(5, ana));
++        verify(slikeDao, never()).deleteById(anyInt());
++    }
++
++    @Test
++    @DisplayName("Tuje slike ni mogoče dodati v svoj album")
++    void tujaSlikaVAlbumu() {
++        when(albumiDao.findById(1)).thenReturn(Optional.of(album("ana")));
++        when(slikeDao.findById(5)).thenReturn(Optional.of(slika("bor")));
++
++        assertStatus(HttpStatus.FORBIDDEN, () -> albumSlikeController.shraniPostavitev(
++                1, List.of(new PostavitevDto(5, 0, 0, 100, 100, 0, 0)), ana));
++        verify(albumSlikeDao, never()).saveAll(anyList());
++    }
++
++    @Test
++    @DisplayName("Neprijavljen uporabnik ne dobi seznama slik")
++    void gostBrezSlik() {
++        assertStatus(HttpStatus.UNAUTHORIZED, () -> slikeController.getSlike(null));
++        verifyNoInteractions(slikeDao);
++    }
++
++    private void assertStatus(HttpStatus status, org.junit.jupiter.api.function.Executable klic) {
++        assertEquals(status, assertThrows(ResponseStatusException.class, klic).getStatusCode());
++    }
++
++    private User uporabnik(String ime) {
++        return new User(ime, ime + "@example.com", "x");
++    }
++
++    private Albumi album(String lastnik) {
++        Albumi a = new Albumi(1, "Album", "", "PRIVATE");
++        a.setLastnik(uporabnik(lastnik));
++        return a;
++    }
++
++    private Slike slika(String lastnik) {
++        Slike s = new Slike();
++        s.setId(5);
++        s.setLastnik(uporabnik(lastnik));
++        return s;
++    }
++}
+diff --git a/Frontend/src/components/Albumi/UrediAlbum.jsx b/Frontend/src/components/Albumi/UrediAlbum.jsx
+index 84abc52..c72f034 100644
+--- a/Frontend/src/components/Albumi/UrediAlbum.jsx
++++ b/Frontend/src/components/Albumi/UrediAlbum.jsx
+@@ -49,7 +49,7 @@ export default function UrediAlbum() {
+         let preklicano = false;
+         Promise.all([
+             api.get(`/albumi/${id}`),
+-            api.get("/slike"),
++            api.get(`/albumi/${id}/razpolozljive-slike`),
+             api.get(`/albumi/${id}/slike`),
+         ])
+             .then(([odgovorAlbum, odgovorSlike, odgovorPostavitev]) => {
+diff --git a/Frontend/src/components/Routing/Routing.jsx b/Frontend/src/components/Routing/Routing.jsx
+index e0cb2d2..b0ed3a2 100644
+--- a/Frontend/src/components/Routing/Routing.jsx
++++ b/Frontend/src/components/Routing/Routing.jsx
+@@ -1,5 +1,6 @@
+ import React from "react";
+ import { Routes, Route } from "react-router";
++import ZasebnaStran from "./ZasebnaStran";
+ import Login from "../Auth/Login";
+ import Profile from "../Auth/Profile";
+ import DodajSliko from "../Slike/DodajSliko";
+@@ -16,14 +17,14 @@ import PageNotFound from "../PageNotFound/PageNotFound";
+ export default function Routing() {
+     return (
+         <Routes>
+-            <Route path="/" element={<Slike />} />
+-            <Route path="/slike" element={<Slike />} />
+-            <Route path="/albumi" element={<Albumi />} />
+-            <Route path="/albumi/uredi/:id" element={<UrediAlbum />} />
++            <Route path="/" element={<ZasebnaStran><Slike /></ZasebnaStran>} />
++            <Route path="/slike" element={<ZasebnaStran><Slike /></ZasebnaStran>} />
++            <Route path="/albumi" element={<ZasebnaStran><Albumi /></ZasebnaStran>} />
++            <Route path="/albumi/uredi/:id" element={<ZasebnaStran><UrediAlbum /></ZasebnaStran>} />
+             <Route path="/objavljeni" element={<Objavljeni />} />
+             <Route path="/objavljeni/:id" element={<ObjavljenAlbum />} />
+-            <Route path="/slike/dodaj" element={<DodajSliko />} />
+-            <Route path="/slike/uredi/:id" element={<UrediSliko />} />
++            <Route path="/slike/dodaj" element={<ZasebnaStran><DodajSliko /></ZasebnaStran>} />
++            <Route path="/slike/uredi/:id" element={<ZasebnaStran><UrediSliko /></ZasebnaStran>} />
+             <Route path="/prijava" element={<Login />} />
+             <Route path="/profil" element={<Profile />} />
+             <Route path="/admin/uporabniki" element={<AdminUporabniki />} />
+diff --git a/Frontend/src/components/Routing/ZasebnaStran.jsx b/Frontend/src/components/Routing/ZasebnaStran.jsx
+new file mode 100644
+index 0000000..a015b13
+--- /dev/null
++++ b/Frontend/src/components/Routing/ZasebnaStran.jsx
+@@ -0,0 +1,9 @@
++import { Navigate } from "react-router";
++import { useAuth } from "../../context/AuthContext";
++
++// Osebne strani (slike in albumi) so samo za prijavljene. Prava zaščita je na backendu.
++export default function ZasebnaStran({ children }) {
++    const { user, loading } = useAuth();
++    if (loading) return null;
++    return user ? children : <Navigate to="/prijava" replace />;
++}
+diff --git a/db/dodeli-lastnika.sql b/db/dodeli-lastnika.sql
+new file mode 100644
+index 0000000..0b537ef
+--- /dev/null
++++ b/db/dodeli-lastnika.sql
+@@ -0,0 +1,16 @@
++-- Enkratna posodobitev: slike brez lastnika dobi izbrani uporabnik.
++-- Zaženi PO prvem zagonu novega backenda (takrat nastane stolpec slike.lastnik_id).
++-- Zamenjaj UPORABNIK z obstoječim uporabniškim imenom. Če ime ne obstaja, se posodobi 0 vrstic.
++
++UPDATE slike SET lastnik_id = u.id
++FROM users u
++WHERE u.username = 'UPORABNIK' AND slike.lastnik_id IS NULL;
++
++-- Isto za stare albume brez lastnika (sicer jih vidi samo administrator na svoji strani).
++UPDATE albumi SET lastnik_id = u.id
++FROM users u
++WHERE u.username = 'UPORABNIK' AND albumi.lastnik_id IS NULL;
++
++-- Preverjanje: obe števili morata biti 0.
++SELECT (SELECT count(*) FROM slike WHERE lastnik_id IS NULL) AS slike_brez_lastnika,
++       (SELECT count(*) FROM albumi WHERE lastnik_id IS NULL) AS albumi_brez_lastnika;

@@ -33,6 +33,7 @@ public class AlbumiController {
         }
         User lastnik = userDao.findByUsername(authentication.getName())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Uporabnik ne obstaja"));
+        a.setId(null); // sicer bi POST z obstoječim id-jem prepisal tuj album
         a.setLastnik(lastnik);
         dao.save(a);
     }
@@ -43,23 +44,26 @@ public class AlbumiController {
     // }
 
     @GetMapping("/albumi")
-    public Iterable<Albumi> getAlbumi() {
-        return dao.findAll();
+    public Iterable<Albumi> getAlbumi(Authentication authentication) {
+        return dao.albumiLastnika(Pravice.zahtevajPrijavo(authentication));
     }
 
     @GetMapping("/albumi/{id}")
-    public Albumi getAlbumi(@PathVariable("id") Integer id) {
-        return dao.findById(id).get();
+    public Albumi getAlbumi(@PathVariable("id") Integer id, Authentication authentication) {
+        Albumi album = dao.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Album ne obstaja"));
+        Pravice.preveriUrejanjeAlbuma(album, authentication);
+        return album;
     }
 
 @GetMapping("/albumi/iskanje")
 public PagedModel<Albumi> iskanje(
         @RequestParam(defaultValue = "") String q,
-        @PageableDefault(size = 5, sort = "id") Pageable pageable) {
+        @PageableDefault(size = 5, sort = "id") Pageable pageable,
+        Authentication authentication) {
 
     return new PagedModel<>(
-            dao.findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCase(
-                    q, q, pageable));
+            dao.iskanjeLastnika(Pravice.zahtevajPrijavo(authentication), q, pageable));
 }
 
     @PutMapping("/albumi/{id}")

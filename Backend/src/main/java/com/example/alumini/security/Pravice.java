@@ -5,6 +5,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.alumini.vao.Albumi;
+import com.example.alumini.vao.Slike;
 
 /** Preverjanje pravic, ki ga ni mogoče izraziti s pravili v SecurityConfig. */
 public final class Pravice {
@@ -15,6 +16,22 @@ public final class Pravice {
     public static boolean jeAdmin(Authentication auth) {
         return auth != null && auth.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
+
+    /** Vrne uporabniško ime prijavljenega uporabnika ali zavrne zahtevo (401). */
+    public static String zahtevajPrijavo(Authentication auth) {
+        if (auth == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Najprej se prijavi");
+        }
+        return auth.getName();
+    }
+
+    /** Sliko sme videti, urejati ali brisati lastnik ali administrator. */
+    public static void preveriDostopDoSlike(Slike slika, Authentication auth) {
+        String ime = zahtevajPrijavo(auth);
+        if (!jeAdmin(auth) && !ime.equals(slika.getLastnikUsername())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Slika ni tvoja");
+        }
     }
 
     /**

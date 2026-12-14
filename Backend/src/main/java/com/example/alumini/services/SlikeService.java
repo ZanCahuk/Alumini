@@ -1,6 +1,7 @@
 package com.example.alumini.services;
 import com.example.alumini.dao.SlikeDao;
 import com.example.alumini.vao.Slike;
+import com.example.alumini.vao.User;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -17,7 +18,7 @@ public class SlikeService {
     @Autowired 
     private SlikeDao slikeDao;
 
-    public Slike shraniSliko(MultipartFile file, String ime) throws IOException {
+    public Slike shraniSliko(MultipartFile file, String ime, User lastnik) throws IOException {
         String original = file.getOriginalFilename();
         if (original == null || !original.contains(".")) {
             throw new IOException("Neveljavno ime datoteke.");
@@ -29,6 +30,7 @@ public class SlikeService {
         }
 
         Slike nova = new Slike();
+        nova.setLastnik(lastnik);
         nova.setPodatkiSlike(file.getBytes());
         nova.setName(ime != null && !ime.isBlank() ? ime : original);
         nova.setType(koncnica);
