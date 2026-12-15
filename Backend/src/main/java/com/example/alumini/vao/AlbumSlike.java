@@ -26,6 +26,12 @@ public class AlbumSlike {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private Slike slika;
 
+    // null pomeni »Uvod« (platno albuma pred uvedbo poglavij).
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "poglavje_id")
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    private Poglavje poglavje;
+
     // Položaj in velikost v logičnih enotah platna (1200 x 800).
     private double x;
     private double y;
