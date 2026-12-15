@@ -98,12 +98,12 @@ Zahtevnost je podana v točkah (1, 2, 3, 5, 8).
 
 | Naloga | Issue | Odgovorni član | Zahtevnost | Odvisna od |
 |---|---|---|---|---|
-| TASK-01: Model in API za poglavja | _povezava_ | Žan | 5 | – |
+| TASK-01: Model in API za poglavja | _povezava_ | Žiga | 5 | – |
 | TASK-02: Postavitev slik po poglavjih | _povezava_ | Žan | 5 | TASK-01 |
-| TASK-03: Vmesnik za poglavja in podpoglavja | _povezava_ | Žiga | 5 | TASK-01 |
-| TASK-04: Časovnica | _povezava_ | Uroš | 3 | TASK-01 |
+| TASK-03: Vmesnik za poglavja in podpoglavja | _povezava_ | Žan | 5 | TASK-01 |
+| TASK-04: Časovnica | _povezava_ | Žiga | 3 | TASK-01 |
 | TASK-05: Javni ogled strukture | _povezava_ | Uroš | 3 | TASK-02, TASK-04 |
-| TASK-06: Unit testi in dokumentacija | _povezava_ | Žiga | 3 | TASK-01 do TASK-05 |
+| TASK-06: Unit testi in dokumentacija | _povezava_ | Uroš | 3 | TASK-01 do TASK-05 |
 
 ## Podrobnosti implementacije
 

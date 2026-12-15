@@ -30,7 +30,7 @@ public class Poglavje {
     @JoinColumn(name = "nadrejeno_id")
     private Poglavje nadrejeno;
 
-    @Column(nullable = false, length = 150)
+    @Column(nullable = false, length = 100)
     private String naslov;
 
     @Column(length = 2000)
