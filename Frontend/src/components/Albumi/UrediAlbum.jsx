@@ -9,8 +9,12 @@ import {
     DialogContent,
     DialogContentText,
     DialogTitle,
+    FormControl,
     IconButton,
+    InputLabel,
+    MenuItem,
     Paper,
+    Select,
     Stack,
     TextField,
     Typography,
@@ -18,6 +22,8 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -84,7 +90,10 @@ export default function UrediAlbum() {
     const [shranjevanje, setShranjevanje] = useState(false);
     const [sporocilo, setSporocilo] = useState(null);
     const [poglavja, setPoglavja] = useState([]);
-    const [izbrano, setIzbrano] = useState(null); // id poglavja; null = »Uvod«
+    const [strani, setStrani] = useState([]); // { id, vrstniRed, poglavjeId }
+    const [stranId, setStranId] = useState(null); // trenutno odprta stran
+    const [oznaceno, setOznaceno] = useState(null); // poglavje, izbrano v seznamu
+    const [zaBrisanjeStrani, setZaBrisanjeStrani] = useState(false);
     const [neshranjeno, setNeshranjeno] = useState(false);
     const [nalaganje, setNalaganje] = useState(false);
     const [urejanje, setUrejanje] = useState(null); // podatki poglavja v pogovornem oknu
@@ -121,21 +130,28 @@ export default function UrediAlbum() {
         return () => window.removeEventListener("beforeunload", opozori);
     }, [neshranjeno]);
 
-    // Naložimo album, vse slike, poglavja in postavitev »Uvoda«.
+    // Naložimo album, vse slike, poglavja, strani in postavitev prve strani.
     useEffect(() => {
         let preklicano = false;
         Promise.all([
             api.get(`/albumi/${id}`),
             api.get(`/albumi/${id}/razpolozljive-slike`),
-            api.get(`/albumi/${id}/slike`),
             api.get(`/albumi/${id}/poglavja`),
+            api.get(`/albumi/${id}/strani`),
         ])
-            .then(([odgovorAlbum, odgovorSlike, odgovorPostavitev, odgovorPoglavja]) => {
+            .then(async ([odgovorAlbum, odgovorSlike, odgovorPoglavja, odgovorStrani]) => {
+                const vseStrani = odgovorStrani.data || [];
+                const prva = vseStrani[0];
+                const odgovorPostavitev = await api.get(`/albumi/${id}/slike`, {
+                    params: prva ? { stranId: prva.id } : {},
+                });
                 if (preklicano) return;
                 const vseSlike = odgovorSlike.data || [];
                 setAlbum(odgovorAlbum.data);
                 setSlike(vseSlike);
                 setPoglavja(odgovorPoglavja.data || []);
+                setStrani(vseStrani);
+                setStranId(prva ? prva.id : null);
                 nastaviPlatno(izPostavitve(odgovorPostavitev.data, vseSlike));
             })
             .catch((error) => {
@@ -246,27 +262,95 @@ export default function UrediAlbum() {
         akcija.current = null;
     };
 
-    const parametriPoglavja = (poglavjeId) => (poglavjeId ? { poglavjeId } : {});
+    const parametriStrani = (id) => (id ? { stranId: id } : {});
 
-    const naloziPoglavje = async (poglavjeId) => {
+    const naloziStran = async (novaStranId) => {
         setNalaganje(true);
         setSporocilo(null);
         try {
-            const odgovor = await api.get(`/albumi/${id}/slike`, { params: parametriPoglavja(poglavjeId) });
+            const odgovor = await api.get(`/albumi/${id}/slike`, { params: parametriStrani(novaStranId) });
             nastaviPlatno(izPostavitve(odgovor.data, slike));
-            setIzbrano(poglavjeId);
+            setStranId(novaStranId);
         } catch (error) {
-            console.error("Napaka pri nalaganju poglavja:", error);
-            setSporocilo({ severity: "error", text: sporociloNapake(error, "Poglavja ni bilo mogoče naložiti.") });
+            console.error("Napaka pri nalaganju strani:", error);
+            setSporocilo({ severity: "error", text: sporociloNapake(error, "Strani ni bilo mogoče naložiti.") });
         } finally {
             setNalaganje(false);
         }
     };
 
-    const izberiPoglavje = (poglavjeId) => {
-        if (poglavjeId === izbrano || nalaganje) return;
+    const izberiStran = (novaStranId) => {
+        if (novaStranId === stranId || nalaganje) return;
         if (!potrdiZavrzitev()) return;
-        naloziPoglavje(poglavjeId);
+        naloziStran(novaStranId);
+    };
+
+    // Klik na poglavje odpre stran, na kateri se začne (če jo ima).
+    const izberiPoglavje = (poglavje) => {
+        setOznaceno(poglavje.id);
+        const stran = strani.find((s) => s.poglavjeId === poglavje.id);
+        if (stran) izberiStran(stran.id);
+    };
+
+    const osveziStrani = async () => {
+        const odgovor = await api.get(`/albumi/${id}/strani`);
+        const nove = odgovor.data || [];
+        setStrani(nove);
+        return nove;
+    };
+
+    const napakaStrani = (error, privzeto) =>
+        setSporocilo({ severity: "error", text: sporociloNapake(error, privzeto) });
+
+    const dodajStran = async () => {
+        if (nalaganje || !potrdiZavrzitev()) return;
+        try {
+            const odgovor = await api.post(`/albumi/${id}/strani`);
+            await osveziStrani();
+            await naloziStran(odgovor.data.id);
+        } catch (error) {
+            console.error("Napaka pri dodajanju strani:", error);
+            napakaStrani(error, "Strani ni bilo mogoče dodati.");
+        }
+    };
+
+    const premakniStran = async (smer) => {
+        const i = strani.findIndex((s) => s.id === stranId);
+        const j = i + smer;
+        if (i < 0 || j < 0 || j >= strani.length) return;
+        const idji = strani.map((s) => s.id);
+        [idji[i], idji[j]] = [idji[j], idji[i]];
+        try {
+            const odgovor = await api.put(`/albumi/${id}/strani/vrstni-red`, idji);
+            setStrani(odgovor.data || []);
+        } catch (error) {
+            console.error("Napaka pri premiku strani:", error);
+            napakaStrani(error, "Vrstnega reda strani ni bilo mogoče spremeniti.");
+        }
+    };
+
+    const izbrisiStran = async () => {
+        setZaBrisanjeStrani(false);
+        const i = strani.findIndex((s) => s.id === stranId);
+        try {
+            await api.delete(`/albumi/${id}/strani/${stranId}`);
+            const nove = await osveziStrani();
+            await naloziStran(nove[Math.min(i, nove.length - 1)].id);
+        } catch (error) {
+            console.error("Napaka pri brisanju strani:", error);
+            napakaStrani(error, "Strani ni bilo mogoče izbrisati.");
+        }
+    };
+
+    // Nastavi poglavje, ki se začne na trenutni strani (null = nobeno).
+    const nastaviPoglavjeStrani = async (poglavjeId) => {
+        try {
+            await api.put(`/albumi/${id}/strani/${stranId}`, { poglavjeId });
+            await osveziStrani();
+        } catch (error) {
+            console.error("Napaka pri nastavitvi poglavja strani:", error);
+            napakaStrani(error, "Poglavja ni bilo mogoče nastaviti.");
+        }
     };
 
     const osveziPoglavja = async () => {
@@ -357,10 +441,8 @@ export default function UrediAlbum() {
         try {
             await api.delete(`/albumi/${id}/poglavja/${p.id}`);
             await osveziPoglavja();
-            // Izbrano poglavje je izginilo: vrnemo se na »Uvod«.
-            if (izbrano === p.id) {
-                await naloziPoglavje(null);
-            }
+            await osveziStrani(); // stran, na kateri se je poglavje začelo, ostane brez poglavja
+            if (oznaceno === p.id) setOznaceno(null);
         } catch (error) {
             console.error("Napaka pri brisanju poglavja:", error);
             setSporocilo({ severity: "error", text: sporociloNapake(error, "Poglavja ni bilo mogoče izbrisati.") });
@@ -377,7 +459,25 @@ export default function UrediAlbum() {
         ]);
     }, [poglavja]);
 
-    const izbranoPoglavje = poglavja.find((p) => p.id === izbrano) || null;
+    const indeksStrani = strani.findIndex((s) => s.id === stranId);
+    const trenutnaStran = indeksStrani >= 0 ? strani[indeksStrani] : null;
+    const stevilkaStrani = (poglavjeId) => strani.findIndex((s) => s.poglavjeId === poglavjeId) + 1;
+
+    // Poglavje, v katerem je trenutna stran: zadnje, ki se je začelo na tej ali prejšnji strani.
+    // Strani pred prvim poglavjem spadajo v »Uvod« (null).
+    const aktivnoPoglavje = useMemo(() => {
+        let najdeno = null;
+        for (let i = 0; i <= indeksStrani; i++) {
+            const poglavje = poglavja.find((p) => p.id === strani[i].poglavjeId);
+            if (poglavje) najdeno = poglavje;
+        }
+        return najdeno;
+    }, [strani, poglavja, indeksStrani]);
+
+    // Ob menjavi strani seznam poglavij označi poglavje, v katerem je stran.
+    useEffect(() => {
+        setOznaceno(aktivnoPoglavje ? aktivnoPoglavje.id : null);
+    }, [stranId, strani]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const shrani = async () => {
         setShranjevanje(true);
@@ -395,7 +495,7 @@ export default function UrediAlbum() {
                 zIndex: i,
             }));
         try {
-            await api.put(`/albumi/${id}/slike`, postavitev, { params: parametriPoglavja(izbrano) });
+            await api.put(`/albumi/${id}/slike`, postavitev, { params: parametriStrani(stranId) });
             setNeshranjeno(false);
             setSporocilo({ severity: "success", text: "Postavitev je shranjena." });
         } catch (error) {
@@ -445,15 +545,15 @@ export default function UrediAlbum() {
                             Poglavje
                         </Button>
                     </Stack>
-                    {[{ p: null, globina: 0 }, ...seznamPoglavij].map(({ p, globina }) => {
-                        const idPoglavja = p ? p.id : null;
-                        const jeIzbrano = idPoglavja === izbrano;
-                        const skupina = p ? sosedi(p) : [];
-                        const mesto = p ? skupina.findIndex((x) => x.id === p.id) : -1;
+                    {seznamPoglavij.map(({ p, globina }) => {
+                        const jeIzbrano = p.id === oznaceno;
+                        const skupina = sosedi(p);
+                        const mesto = skupina.findIndex((x) => x.id === p.id);
+                        const stran = stevilkaStrani(p.id);
                         return (
-                            <Box key={idPoglavja ?? "uvod"} sx={{ pl: globina * 2 }}>
+                            <Box key={p.id} sx={{ pl: globina * 2 }}>
                                 <Box
-                                    onClick={() => izberiPoglavje(idPoglavja)}
+                                    onClick={() => izberiPoglavje(p)}
                                     sx={{
                                         px: 1,
                                         py: 0.5,
@@ -464,15 +564,18 @@ export default function UrediAlbum() {
                                     }}
                                 >
                                     <Typography noWrap sx={{ fontWeight: jeIzbrano ? 600 : 400 }}>
-                                        {p ? p.naslov : "Uvod"}
+                                        {p.naslov}
                                     </Typography>
-                                    {p && p.datumOd && (
+                                    <Typography variant="caption" color="text.secondary" component="div">
+                                        {stran ? `stran ${stran}` : "ni še na nobeni strani"}
+                                    </Typography>
+                                    {p.datumOd && (
                                         <Typography variant="caption" color="text.secondary">
                                             {p.datumOd}{p.datumDo ? ` – ${p.datumDo}` : ""}
                                         </Typography>
                                     )}
                                 </Box>
-                                {p && jeIzbrano && (
+                                {jeIzbrano && (
                                     <Stack direction="row" sx={{ px: 0.5 }}>
                                         <IconButton size="small" aria-label="Premakni gor" disabled={mesto <= 0}
                                             onClick={() => premakniPoglavje(p, -1)}>
@@ -501,6 +604,9 @@ export default function UrediAlbum() {
                             </Box>
                         );
                     })}
+                    {seznamPoglavij.length === 0 && (
+                        <Typography variant="body2" color="text.secondary">Album še nima poglavij.</Typography>
+                    )}
                 </Paper>
                 <Paper
                     elevation={0}
@@ -560,14 +666,70 @@ export default function UrediAlbum() {
                 </Paper>
                 </Stack>
 
-                {/* Desno: okvir, ki se prilagodi širini; v njem skaliran platno */}
+                {/* Desno: strani albuma in okvir, ki se prilagodi širini; v njem skaliran platno */}
+                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
+                    <Typography variant="subtitle2" color="text.secondary">Strani:</Typography>
+                    {strani.map((s, i) => (
+                        <Button
+                            key={s.id}
+                            size="small"
+                            variant={s.id === stranId ? "contained" : "outlined"}
+                            onClick={() => izberiStran(s.id)}
+                            sx={{ minWidth: 36 }}
+                        >
+                            {i + 1}
+                        </Button>
+                    ))}
+                    <Button size="small" startIcon={<AddIcon />} onClick={dodajStran} disabled={nalaganje}>
+                        Stran
+                    </Button>
+                </Stack>
+                {trenutnaStran && (
+                    <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
+                        <Typography variant="subtitle1">
+                            Stran {indeksStrani + 1} od {strani.length}
+                        </Typography>
+                        <IconButton size="small" aria-label="Premakni stran nazaj"
+                            disabled={indeksStrani <= 0} onClick={() => premakniStran(-1)}>
+                            <ChevronLeftIcon fontSize="small" />
+                        </IconButton>
+                        <IconButton size="small" aria-label="Premakni stran naprej"
+                            disabled={indeksStrani >= strani.length - 1} onClick={() => premakniStran(1)}>
+                            <ChevronRightIcon fontSize="small" />
+                        </IconButton>
+                        <IconButton size="small" aria-label="Izbriši stran"
+                            disabled={strani.length <= 1} onClick={() => setZaBrisanjeStrani(true)}>
+                            <DeleteIcon fontSize="small" />
+                        </IconButton>
+                        <FormControl size="small" sx={{ minWidth: 240 }}>
+                            <InputLabel id="zacetek-poglavja-label">Poglavje se začne na tej strani</InputLabel>
+                            <Select
+                                labelId="zacetek-poglavja-label"
+                                label="Poglavje se začne na tej strani"
+                                value={trenutnaStran.poglavjeId ?? ""}
+                                onChange={(e) => nastaviPoglavjeStrani(e.target.value === "" ? null : e.target.value)}
+                            >
+                                <MenuItem value="">(nobeno)</MenuItem>
+                                {seznamPoglavij.map(({ p, globina }) => {
+                                    const drugje = stevilkaStrani(p.id);
+                                    return (
+                                        <MenuItem key={p.id} value={p.id}>
+                                            {globina ? "– " : ""}{p.naslov}
+                                            {drugje && drugje !== indeksStrani + 1 ? ` (stran ${drugje})` : ""}
+                                        </MenuItem>
+                                    );
+                                })}
+                            </Select>
+                        </FormControl>
+                    </Stack>
+                )}
                 <Paper
                     ref={okvirRef}
                     elevation={0}
                     sx={{
                         position: "relative",
-                        flexGrow: 1,
-                        minWidth: 0,
+                        width: "100%",
                         height: PLATNO_H * merilo,
                         border: "1px solid",
                         borderColor: "divider",
@@ -587,7 +749,7 @@ export default function UrediAlbum() {
                         }}
                     >
                         <Typography variant="overline" color="text.secondary" sx={{ position: "absolute", top: 8, right: 16 }}>
-                            {izbranoPoglavje ? izbranoPoglavje.naslov : "Uvod"}
+                            {aktivnoPoglavje ? aktivnoPoglavje.naslov : "Uvod"}
                         </Typography>
                         {naPlatnu.map((el) => (
                             <Box
@@ -663,6 +825,7 @@ export default function UrediAlbum() {
                         ))}
                     </Box>
                 </Paper>
+                </Box>
             </Box>
 
             <Dialog open={Boolean(urejanje)} onClose={() => setUrejanje(null)} fullWidth maxWidth="sm">
@@ -717,12 +880,26 @@ export default function UrediAlbum() {
                 </DialogActions>
             </Dialog>
 
+            <Dialog open={zaBrisanjeStrani} onClose={() => setZaBrisanjeStrani(false)}>
+                <DialogTitle>Izbris strani</DialogTitle>
+                <DialogContent>
+                    <DialogContentText>
+                        Ali res želite izbrisati stran {indeksStrani + 1}? Izbrišejo se postavitve slik na njej;
+                        same slike ostanejo med vašimi slikami.
+                    </DialogContentText>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setZaBrisanjeStrani(false)}>Prekliči</Button>
+                    <Button color="error" variant="contained" onClick={izbrisiStran}>Izbriši</Button>
+                </DialogActions>
+            </Dialog>
+
             <Dialog open={Boolean(zaBrisanje)} onClose={() => setZaBrisanje(null)}>
                 <DialogTitle>Izbris poglavja</DialogTitle>
                 <DialogContent>
                     <DialogContentText>
-                        Ali res želite izbrisati poglavje »{zaBrisanje?.naslov}«? Izbrišejo se tudi postavitve
-                        slik v njem; same slike ostanejo med vašimi slikami.
+                        Ali res želite izbrisati poglavje »{zaBrisanje?.naslov}«? Strani albuma ostanejo, le
+                        da se na njih poglavje ne začne več.
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions>
