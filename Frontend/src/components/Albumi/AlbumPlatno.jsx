@@ -57,9 +57,12 @@ export default function AlbumPlatno({ albumId, javno = false }) {
         for (let i = 0; i <= indeks && i < strani.length; i++) {
             poglavje = poglavja.find((p) => p.id === strani[i].poglavjeId) || poglavje;
         }
-        if (!poglavje) return "Uvod";
+        if (!poglavje) return { naslov: "Uvod", opis: null };
         const stars = poglavje.nadrejenoId ? poglavja.find((p) => p.id === poglavje.nadrejenoId) : null;
-        return stars ? `${stars.naslov} › ${poglavje.naslov}` : poglavje.naslov;
+        return {
+            naslov: stars ? `${stars.naslov} › ${poglavje.naslov}` : poglavje.naslov,
+            opis: poglavje.opis || null,
+        };
     }, [strani, poglavja, indeks]);
 
     // Merilo = širina okvirja / logična širina platna.
@@ -136,12 +139,21 @@ export default function AlbumPlatno({ albumId, javno = false }) {
                             <ChevronRightIcon />
                         </IconButton>
                     )}
-                    {oznakaPoglavja && (
+                                        {oznakaPoglavja && (
                         <Typography variant="subtitle2" color="text.secondary">
-                            · {oznakaPoglavja}
+                            · {oznakaPoglavja.naslov}
                         </Typography>
                     )}
                 </Stack>
+            )}
+            {oznakaPoglavja?.opis && (
+                <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ mb: 1, whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+                >
+                    {oznakaPoglavja.opis}
+                </Typography>
             )}
         <Paper
             ref={okvirRef}
