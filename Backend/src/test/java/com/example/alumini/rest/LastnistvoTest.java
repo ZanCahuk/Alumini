@@ -3,7 +3,9 @@ package com.example.alumini.rest;
 import com.example.alumini.dao.AlbumSlikeDao;
 import com.example.alumini.dao.AlbumiDao;
 import com.example.alumini.dao.SlikeDao;
+import com.example.alumini.service.StraniService;
 import com.example.alumini.vao.Albumi;
+import com.example.alumini.vao.Stran;
 import com.example.alumini.vao.Slike;
 import com.example.alumini.vao.User;
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +33,7 @@ class LastnistvoTest {
     @Mock private AlbumiDao albumiDao;
     @Mock private AlbumSlikeDao albumSlikeDao;
     @Mock private SlikeDao slikeDao;
+    @Mock private StraniService straniService;
 
     @InjectMocks private AlbumiController albumiController;
     @InjectMocks private AlbumSlikeController albumSlikeController;
@@ -60,6 +63,9 @@ class LastnistvoTest {
     void tujaSlikaVAlbumu() {
         when(albumiDao.findById(1)).thenReturn(Optional.of(album("ana")));
         when(slikeDao.findById(5)).thenReturn(Optional.of(slika("bor")));
+        Stran stran = new Stran();
+        stran.setId(7);
+        when(straniService.stran(any(), any())).thenReturn(stran);
 
         assertStatus(HttpStatus.FORBIDDEN, () -> albumSlikeController.shraniPostavitev(
                 1,null,  List.of(new PostavitevDto(5, 0, 0, 100, 100, 0, 0)), ana));

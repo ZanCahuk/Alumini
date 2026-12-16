@@ -2,9 +2,11 @@ package com.example.alumini.rest;
 
 import com.example.alumini.dao.AlbumSlikeDao;
 import com.example.alumini.dao.AlbumiDao;
+import com.example.alumini.service.StraniService;
 import com.example.alumini.vao.AlbumSlike;
 import com.example.alumini.vao.Albumi;
 import com.example.alumini.vao.Slike;
+import com.example.alumini.vao.Stran;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ class ObjavaAlbumovTest {
 
     @Mock private AlbumiDao albumiDao;
     @Mock private AlbumSlikeDao albumSlikeDao;
+    @Mock private StraniService straniService;
 
     @InjectMocks private JavniAlbumiController controller;
 
@@ -51,10 +54,13 @@ class ObjavaAlbumovTest {
     @Test
     @DisplayName("Postavitev objavljenega albuma vrne slike s pravimi podatki")
     void postavitevObjavljenegaAlbuma() {
-        when(albumSlikeDao.findByAlbumIdOrderByZIndex(1))
+        Stran stran = new Stran();
+        stran.setId(7);
+        when(straniService.stran(objavljen, null)).thenReturn(stran);
+        when(albumSlikeDao.findByStranIdOrderByZIndex(7))
                 .thenReturn(List.of(postavljena(5, 10, 1), postavljena(6, 50, 2)));
 
-        List<PostavitevDto> rezultat = controller.postavitev(1);
+        List<PostavitevDto> rezultat = controller.postavitev(1, null);
 
         assertEquals(List.of(
                 new PostavitevDto(5, 10, 20, 300, 200, 0, 1),

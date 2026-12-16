@@ -4,6 +4,9 @@ import com.example.alumini.dao.AlbumSlikeDao;
 import com.example.alumini.dao.AlbumiDao;
 import com.example.alumini.dao.PoglavjeDao;
 import com.example.alumini.dto.PoglavjeDto;
+import com.example.alumini.dto.StranDto;
+import com.example.alumini.service.StraniService;
+import com.example.alumini.vao.Stran;
 import com.example.alumini.vao.Albumi;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
@@ -37,6 +40,9 @@ public class JavniAlbumiController {
     @Autowired
     private PoglavjeDao poglavjeDao;
 
+    @Autowired
+    private StraniService straniService;
+
     // Najnovejši objavljeni albumi najprej.
     @GetMapping
     public PagedModel<Albumi> seznam(
@@ -51,10 +57,19 @@ public class JavniAlbumiController {
     }
 
     @GetMapping("/{id}/slike")
-    public List<PostavitevDto> postavitev(@PathVariable("id") Integer id) {
-        objavljenAlbum(id);
-        return albumSlikeDao.findByAlbumIdOrderByZIndex(id).stream()
+    public List<PostavitevDto> postavitev(@PathVariable("id") Integer id,
+                                          @RequestParam(value = "stranId", required = false) Integer stranId) {
+        Stran stran = straniService.stran(objavljenAlbum(id), stranId);
+        return albumSlikeDao.findByStranIdOrderByZIndex(stran.getId()).stream()
                 .map(PostavitevDto::from)
+                .toList();
+    }
+
+    // Strani objavljenega albuma po vrstnem redu (samo branje).
+    @GetMapping("/{id}/strani")
+    public List<StranDto> strani(@PathVariable("id") Integer id) {
+        return straniService.strani(objavljenAlbum(id)).stream()
+                .map(StranDto::iz)
                 .toList();
     }
 

@@ -2,12 +2,12 @@ package com.example.alumini.rest;
 
 import com.example.alumini.dao.AlbumSlikeDao;
 import com.example.alumini.dao.AlbumiDao;
-import com.example.alumini.dao.PoglavjeDao;
 import com.example.alumini.dao.SlikeDao;
 import com.example.alumini.security.Pravice;
+import com.example.alumini.service.StraniService;
 import com.example.alumini.vao.AlbumSlike;
 import com.example.alumini.vao.Albumi;
-import com.example.alumini.vao.Poglavje;
+import com.example.alumini.vao.Stran;
 import com.example.alumini.vao.Slike;
 import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,15 +37,16 @@ public class AlbumSlikeController {
     private SlikeDao slikeDao;
 
     @Autowired
-    private PoglavjeDao poglavjeDao;
+    private StraniService straniService;
 
     @GetMapping("/albumi/{id}/slike")
+    @Transactional
     public List<PostavitevDto> getPostavitev(@PathVariable("id") Integer id,
-                                             @RequestParam(value = "poglavjeId", required = false) Integer poglavjeId,
+                                             @RequestParam(value = "stranId", required = false) Integer stranId,
                                              Authentication authentication) {
-        dostopniAlbum(id, authentication);
-        preveriPoglavje(id, poglavjeId);
-        return postavitevPoglavja(id, poglavjeId).stream()
+        Albumi album = dostopniAlbum(id, authentication);
+        Stran stran = straniService.stran(album, stranId);
+        return dao.findByStranIdOrderByZIndex(stran.getId()).stream()
                 .map(PostavitevDto::from)
                 .toList();
     }
@@ -65,27 +66,23 @@ public class AlbumSlikeController {
         return List.copyOf(slike.values());
     }
 
-    // Zamenja postavitev izbranega poglavja (brez poglavjeId: »Uvod«) s seznamom, ki ga pošlje urejevalnik.
-    // Postavitve drugih poglavij ostanejo nespremenjene.
+    // Zamenja postavitev ene strani (brez stranId: prve strani) s seznamom, ki ga pošlje urejevalnik.
+    // Postavitve drugih strani ostanejo nespremenjene.
     @PutMapping("/albumi/{id}/slike")
     @Transactional
     public List<PostavitevDto> shraniPostavitev(@PathVariable("id") Integer id,
-                                                @RequestParam(value = "poglavjeId", required = false) Integer poglavjeId,
+                                                @RequestParam(value = "stranId", required = false) Integer stranId,
                                                 @RequestBody List<PostavitevDto> postavitev,
                                                 Authentication authentication) {
         Albumi album = dostopniAlbum(id, authentication);
-        Poglavje poglavje = preveriPoglavje(id, poglavjeId);
+        Stran stran = straniService.stran(album, stranId);
 
-        // Preberemo pred brisanjem: slike, ki so v albumu (v katerem koli poglavju) že od prej, smejo ostati.
+        // Preberemo pred brisanjem: slike, ki so v albumu (na kateri koli strani) že od prej, smejo ostati.
         Set<Integer> zeVAlbumu = dao.findByAlbumIdOrderByZIndex(id).stream()
                 .map(a -> a.getSlika().getId())
                 .collect(Collectors.toSet());
 
-        if (poglavje == null) {
-            dao.deleteUvodByAlbumId(id);
-        } else {
-            dao.deleteByAlbumIdAndPoglavjeId(id, poglavje.getId());
-        }
+        dao.deleteByStranId(stran.getId());
 
         List<AlbumSlike> nove = postavitev.stream().map(p -> {
             Slike slika = slikeDao.findById(p.slikaId())
@@ -98,7 +95,7 @@ public class AlbumSlikeController {
             }
             AlbumSlike a = new AlbumSlike();
             a.setAlbum(album);
-            a.setPoglavje(poglavje);
+            a.setStran(stran);
             a.setSlika(slika);
             a.setX(p.x());
             a.setY(p.y());
@@ -110,25 +107,6 @@ public class AlbumSlikeController {
         }).toList();
 
         return dao.saveAll(nove).stream().map(PostavitevDto::from).toList();
-    }
-
-    private List<AlbumSlike> postavitevPoglavja(Integer albumId, Integer poglavjeId) {
-        return poglavjeId == null
-                ? dao.findUvodByAlbumId(albumId)
-                : dao.findByAlbumIdAndPoglavjeId(albumId, poglavjeId);
-    }
-
-    // null = »Uvod«. Poglavje mora obstajati in pripadati istemu albumu.
-    private Poglavje preveriPoglavje(Integer albumId, Integer poglavjeId) {
-        if (poglavjeId == null) {
-            return null;
-        }
-        Poglavje poglavje = poglavjeDao.findById(poglavjeId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Poglavje ne obstaja"));
-        if (!poglavje.getAlbum().getId().equals(albumId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Poglavje ne pripada albumu");
-        }
-        return poglavje;
     }
 
     private Albumi dostopniAlbum(Integer id, Authentication authentication) {

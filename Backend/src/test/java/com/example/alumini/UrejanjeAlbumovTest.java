@@ -83,7 +83,7 @@ class UrejanjeAlbumovTest {
                 () -> albumSlikeController.shraniPostavitev(99, null,  postavitev, admin));
 
         assertEquals(HttpStatus.NOT_FOUND, napaka.getStatusCode());
-        verify(albumSlikeDao, never()).deleteByAlbumId(anyInt());
+        verify(albumSlikeDao, never()).deleteByStranId(anyInt());
         verify(albumSlikeDao, never()).saveAll(anyList());
     }
 }
