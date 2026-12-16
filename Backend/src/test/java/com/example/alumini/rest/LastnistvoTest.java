@@ -62,7 +62,7 @@ class LastnistvoTest {
         when(slikeDao.findById(5)).thenReturn(Optional.of(slika("bor")));
 
         assertStatus(HttpStatus.FORBIDDEN, () -> albumSlikeController.shraniPostavitev(
-                1, List.of(new PostavitevDto(5, 0, 0, 100, 100, 0, 0)), ana));
+                1,null,  List.of(new PostavitevDto(5, 0, 0, 100, 100, 0, 0)), ana));
         verify(albumSlikeDao, never()).saveAll(anyList());
     }
 

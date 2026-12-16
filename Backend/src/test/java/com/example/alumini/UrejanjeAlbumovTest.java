@@ -80,7 +80,7 @@ class UrejanjeAlbumovTest {
         List<PostavitevDto> postavitev = List.of(new PostavitevDto(5, 10, 20, 300, 200, 0, 1));
 
         ResponseStatusException napaka = assertThrows(ResponseStatusException.class,
-                () -> albumSlikeController.shraniPostavitev(99, postavitev, admin));
+                () -> albumSlikeController.shraniPostavitev(99, null,  postavitev, admin));
 
         assertEquals(HttpStatus.NOT_FOUND, napaka.getStatusCode());
         verify(albumSlikeDao, never()).deleteByAlbumId(anyInt());

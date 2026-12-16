@@ -63,6 +63,7 @@ export default function ObjavljenAlbum() {
                                 <Typography color="text.secondary">{album.description || "Brez opisa"}</Typography>
                             </Box>
                             <Chip icon={<PublicIcon />} label="Objavljen" color="success" />
+                            <Chip icon={<PublicIcon />} label="Objavljen" color="success" /><Chip icon={<PublicIcon />} label="Objavljen" color="success" />
                         </Box>
                         <Box sx={{ mt: 3 }}>
                             <AlbumPlatno albumId={album.id} javno />

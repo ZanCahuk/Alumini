@@ -25,6 +25,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import SaveIcon from "@mui/icons-material/Save";
 import api from "../../services/api";
 import { slikaUrl } from "../../services/api";
+import TimelineIcon from "@mui/icons-material/Timeline";
 
 // Logične dimenzije platna: shranjene koordinate so vedno v teh enotah,
 // na zaslonu se platno samo skalira, zato je postavitev povsod enaka.
@@ -415,14 +416,23 @@ export default function UrediAlbum() {
                 <Typography variant="h4">
                     Urejanje albuma{album ? `: ${album.name}` : ""}
                 </Typography>
+                <Stack direction="row" spacing={1}>
+                 <Button
+                    variant="outlined"
+                    startIcon={<TimelineIcon />}
+                    onClick={() => potrdiZavrzitev() && navigate(`/albumi/${id}/casovnica`)}
+                    >
+                    Časovnica
+                </Button>
                 <Button
                     variant="contained"
                     startIcon={<SaveIcon />}
                     onClick={shrani}
                     disabled={shranjevanje || nalaganje}
-                >
+                 >
                     {shranjevanje ? "Shranjujem ..." : "Shrani postavitev"}
                 </Button>
+                </Stack>
             </Stack>
 
             {sporocilo && (

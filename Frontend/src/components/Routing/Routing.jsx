@@ -13,6 +13,8 @@ import ObjavljenAlbum from "../Albumi/ObjavljenAlbum";
 import AdminUporabniki from "../Admin/AdminUporabniki";
 import AdminAlbumi from "../Admin/AdminAlbumi";
 import PageNotFound from "../PageNotFound/PageNotFound";
+import Casovnica from "../Albumi/Casovnica";
+
 
 export default function Routing() {
     return (
@@ -30,6 +32,7 @@ export default function Routing() {
             <Route path="/admin/uporabniki" element={<AdminUporabniki />} />
             <Route path="/admin/albumi" element={<AdminAlbumi />} />
             <Route path="*" element={<PageNotFound />} />
+            <Route path="/albumi/:id/casovnica" element={<ZasebnaStran><Casovnica /></ZasebnaStran>} />
         </Routes>
     );
 }
