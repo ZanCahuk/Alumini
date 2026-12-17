@@ -79,6 +79,59 @@ function Vnos({ poglavje, zadnji }) {
     );
 }
 
+// Časovnica za podan seznam poglavij (samo prikaz). Uporabljata jo stran /albumi/:id/casovnica
+// in javni ogled objavljenega albuma (ObjavljenAlbum), ki poglavja naloži z javnega naslova.
+export function CasovnicaPrikaz({ poglavja, javno = false }) {
+    const { zDatumom, brezDatuma } = useMemo(() => {
+        const poId = new Map(poglavja.map((p) => [p.id, p]));
+        const opremljena = poglavja.map((p) => ({
+            ...p,
+            nadrejeno: p.nadrejenoId ? poId.get(p.nadrejenoId) ?? null : null,
+        }));
+        return {
+            zDatumom: opremljena.filter((p) => p.datumOd).sort(poZacetnemDatumu),
+            brezDatuma: opremljena.filter((p) => !p.datumOd).sort(poVrstnemRedu),
+        };
+    }, [poglavja]);
+
+    if (poglavja.length === 0) {
+        return (
+            <Paper elevation={0} sx={{ p: 4, textAlign: "center", border: "1px dashed", borderColor: "divider" }}>
+                <Typography variant="h6">Album še nima poglavij</Typography>
+                {!javno && (
+                    <Typography color="text.secondary">
+                        Poglavja dodaš v urejanju albuma, časovnica pa se bo prikazala tukaj.
+                    </Typography>
+                )}
+            </Paper>
+        );
+    }
+
+    return (
+        <>
+            {zDatumom.length > 0 && (
+                <Paper elevation={0} sx={{ p: 3, border: "1px solid", borderColor: "divider" }}>
+                    {zDatumom.map((p, i) => (
+                        <Vnos key={p.id} poglavje={p} zadnji={i === zDatumom.length - 1} />
+                    ))}
+                </Paper>
+            )}
+
+            {brezDatuma.length > 0 && (
+                <Paper
+                    elevation={0}
+                    sx={{ p: 3, mt: zDatumom.length > 0 ? 3 : 0, border: "1px solid", borderColor: "divider" }}
+                >
+                    <Typography variant="h6" sx={{ mb: 2 }}>Brez datuma</Typography>
+                    {brezDatuma.map((p, i) => (
+                        <Vnos key={p.id} poglavje={p} zadnji={i === brezDatuma.length - 1} />
+                    ))}
+                </Paper>
+            )}
+        </>
+    );
+}
+
 export default function Casovnica() {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -110,18 +163,6 @@ export default function Casovnica() {
         };
     }, [id]);
 
-    const { zDatumom, brezDatuma } = useMemo(() => {
-        const poId = new Map(poglavja.map((p) => [p.id, p]));
-        const opremljena = poglavja.map((p) => ({
-            ...p,
-            nadrejeno: p.nadrejenoId ? poId.get(p.nadrejenoId) ?? null : null,
-        }));
-        return {
-            zDatumom: opremljena.filter((p) => p.datumOd).sort(poZacetnemDatumu),
-            brezDatuma: opremljena.filter((p) => !p.datumOd).sort(poVrstnemRedu),
-        };
-    }, [poglavja]);
-
     return (
         <Box sx={{ p: 3, maxWidth: 800, mx: "auto" }}>
             <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(`/albumi/uredi/${id}`)}>
@@ -137,37 +178,7 @@ export default function Casovnica() {
             {nalaganje ? (
                 <Typography color="text.secondary">Nalaganje časovnice ...</Typography>
             ) : (
-                !napaka &&
-                (poglavja.length === 0 ? (
-                    <Paper elevation={0} sx={{ p: 4, textAlign: "center", border: "1px dashed", borderColor: "divider" }}>
-                        <Typography variant="h6">Album še nima poglavij</Typography>
-                        <Typography color="text.secondary">
-                            Poglavja dodaš v urejanju albuma, časovnica pa se bo prikazala tukaj.
-                        </Typography>
-                    </Paper>
-                ) : (
-                    <>
-                        {zDatumom.length > 0 && (
-                            <Paper elevation={0} sx={{ p: 3, border: "1px solid", borderColor: "divider" }}>
-                                {zDatumom.map((p, i) => (
-                                    <Vnos key={p.id} poglavje={p} zadnji={i === zDatumom.length - 1} />
-                                ))}
-                            </Paper>
-                        )}
-
-                        {brezDatuma.length > 0 && (
-                            <Paper
-                                elevation={0}
-                                sx={{ p: 3, mt: zDatumom.length > 0 ? 3 : 0, border: "1px solid", borderColor: "divider" }}
-                            >
-                                <Typography variant="h6" sx={{ mb: 2 }}>Brez datuma</Typography>
-                                {brezDatuma.map((p, i) => (
-                                    <Vnos key={p.id} poglavje={p} zadnji={i === brezDatuma.length - 1} />
-                                ))}
-                            </Paper>
-                        )}
-                    </>
-                ))
+                !napaka && <CasovnicaPrikaz poglavja={poglavja} />
             )}
         </Box>
     );

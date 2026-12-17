@@ -11,7 +11,8 @@ const PLATNO_H = 800;
 
 // Album ima strani (vsaka ima svoje platno); poglavje se začne na strani, ki ga ima nastavljenega.
 // javno: bere iz javnega naslova, ki vrne samo objavljene albume (za zavihek "Objavljeni").
-export default function AlbumPlatno({ albumId, javno = false }) {
+// skokNaStran (neobvezno): { stranId } odpre to stran, npr. ob kliku na poglavje. Vsak nov objekt sproži skok.
+export default function AlbumPlatno({ albumId, javno = false, skokNaStran = null }) {
     const okvirRef = useRef(null);
     const [merilo, setMerilo] = useState(1);
     const [elementi, setElementi] = useState([]);
@@ -49,6 +50,13 @@ export default function AlbumPlatno({ albumId, javno = false }) {
             preklicano = true;
         };
     }, [osnova]);
+
+    // Skok na izbrano stran (npr. začetek poglavja), ko so strani naložene.
+    useEffect(() => {
+        if (!skokNaStran || !strani) return;
+        const i = strani.findIndex((s) => s.id === skokNaStran.stranId);
+        if (i >= 0) setIndeks(i);
+    }, [skokNaStran, strani]);
 
     // Poglavje, v katerem je trenutna stran: zadnje, ki se je začelo na tej ali prejšnji strani.
     const oznakaPoglavja = useMemo(() => {
