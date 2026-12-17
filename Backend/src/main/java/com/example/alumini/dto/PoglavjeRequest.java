@@ -10,7 +10,8 @@ public record PoglavjeRequest(
         Integer nadrejenoId,
 
         @NotBlank(message = "Naslov poglavja")
-        @Size(max = 150, message = "Naslov je lahko dolg največ 150 znakov")
+        // Enako kot stolpec v bazi (Poglavje.naslov, length = 100) in AC-02.
+        @Size(max = 100, message = "Naslov je lahko dolg največ 100 znakov")
         String naslov,
 
         @Size(max = 2000, message = "Opis je lahko dolg največ 2000 znakov")
