@@ -50,6 +50,12 @@ public class AuthController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Napačno uporabniško ime ali geslo"));
 
+        if (user.jeBlokiran()) {
+            String razlog = user.getRazlogBlokade();
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    razlog == null || razlog.isBlank() ? "Račun je blokiran" : "Račun je blokiran: " + razlog);
+        }
+
         return new AuthResponse(jwtService.generateToken(user.getUsername()), toDto(user));
     }
 
@@ -61,6 +67,6 @@ public class AuthController {
     }
 
     private UserDto toDto(User u) {
-        return new UserDto(u.getId(), u.getUsername(), u.getEmail(), u.getCasKreiranja());
+        return UserDto.iz(u);
     }
 }

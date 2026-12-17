@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Box, Paper, Typography } from "@mui/material";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Box, IconButton, Paper, Stack, Typography } from "@mui/material";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import api from "../../services/api";
 import { slikaUrl } from "../../services/api";
 
@@ -7,6 +9,7 @@ import { slikaUrl } from "../../services/api";
 const PLATNO_W = 1200;
 const PLATNO_H = 800;
 
+// Album ima strani (vsaka ima svoje platno); poglavje se začne na strani, ki ga ima nastavljenega.
 // javno: bere iz javnega naslova, ki vrne samo objavljene albume (za zavihek "Objavljeni").
 export default function AlbumPlatno({ albumId, javno = false }) {
     const okvirRef = useRef(null);
@@ -14,6 +17,53 @@ export default function AlbumPlatno({ albumId, javno = false }) {
     const [elementi, setElementi] = useState([]);
     const [nalaganje, setNalaganje] = useState(true);
     const [napaka, setNapaka] = useState(false);
+    const [strani, setStrani] = useState(null); // null = še se nalaga
+    const [poglavja, setPoglavja] = useState([]);
+    const [indeks, setIndeks] = useState(0);
+
+    const osnova = javno ? `/javno/albumi/${albumId}` : `/albumi/${albumId}`;
+
+    // Strani in poglavja (poglavja so samo za oznako; če jih ni mogoče naložiti, se stran še vedno prikaže).
+    useEffect(() => {
+        let preklicano = false;
+        setStrani(null);
+        setIndeks(0);
+        setNapaka(false);
+        Promise.all([
+            api.get(`${osnova}/strani`),
+            api.get(`${osnova}/poglavja`).catch(() => ({ data: [] })),
+        ])
+            .then(([odgovorStrani, odgovorPoglavja]) => {
+                if (preklicano) return;
+                setPoglavja(odgovorPoglavja.data || []);
+                setStrani(odgovorStrani.data || []);
+            })
+            .catch((error) => {
+                console.error("Napaka pri nalaganju strani albuma:", error);
+                if (preklicano) return;
+                setStrani([]);
+                setNapaka(true);
+                setNalaganje(false);
+            });
+        return () => {
+            preklicano = true;
+        };
+    }, [osnova]);
+
+    // Poglavje, v katerem je trenutna stran: zadnje, ki se je začelo na tej ali prejšnji strani.
+    const oznakaPoglavja = useMemo(() => {
+        if (!strani || poglavja.length === 0) return null;
+        let poglavje = null;
+        for (let i = 0; i <= indeks && i < strani.length; i++) {
+            poglavje = poglavja.find((p) => p.id === strani[i].poglavjeId) || poglavje;
+        }
+        if (!poglavje) return { naslov: "Uvod", opis: null };
+        const stars = poglavje.nadrejenoId ? poglavja.find((p) => p.id === poglavje.nadrejenoId) : null;
+        return {
+            naslov: stars ? `${stars.naslov} › ${poglavje.naslov}` : poglavje.naslov,
+            opis: poglavje.opis || null,
+        };
+    }, [strani, poglavja, indeks]);
 
     // Merilo = širina okvirja / logična širina platna.
     useEffect(() => {
@@ -27,12 +77,12 @@ export default function AlbumPlatno({ albumId, javno = false }) {
     }, []);
 
     useEffect(() => {
+        if (strani === null || strani.length === 0) return undefined;
         let preklicano = false;
         setNalaganje(true);
         setNapaka(false);
         // Slike se naložijo prek slikaUrl(slikaId), zato seznam vseh slik ni potreben.
-        const pot = javno ? `/javno/albumi/${albumId}/slike` : `/albumi/${albumId}/slike`;
-        api.get(pot)
+        api.get(`${osnova}/slike`, { params: { stranId: strani[indeks].id } })
             .then((odgovor) => {
                 if (preklicano) return;
                 setElementi(
@@ -58,9 +108,9 @@ export default function AlbumPlatno({ albumId, javno = false }) {
         return () => {
             preklicano = true;
         };
-    }, [albumId, javno]);
+    }, [osnova, strani, indeks]);
 
-    const sporocilo = nalaganje
+    const sporocilo = nalaganje || strani === null
         ? "Nalaganje ..."
         : napaka
             ? "Postavitve albuma ni bilo mogoče naložiti."
@@ -71,6 +121,40 @@ export default function AlbumPlatno({ albumId, javno = false }) {
                 : null;
 
     return (
+        <Box>
+            {strani && strani.length > 0 && (
+                <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: "center", flexWrap: "wrap" }}>
+                    {strani.length > 1 && (
+                        <IconButton size="small" aria-label="Prejšnja stran"
+                            disabled={indeks <= 0} onClick={() => setIndeks(indeks - 1)}>
+                            <ChevronLeftIcon />
+                        </IconButton>
+                    )}
+                    <Typography variant="subtitle2">
+                        Stran {indeks + 1} od {strani.length}
+                    </Typography>
+                    {strani.length > 1 && (
+                        <IconButton size="small" aria-label="Naslednja stran"
+                            disabled={indeks >= strani.length - 1} onClick={() => setIndeks(indeks + 1)}>
+                            <ChevronRightIcon />
+                        </IconButton>
+                    )}
+                                        {oznakaPoglavja && (
+                        <Typography variant="subtitle2" color="text.secondary">
+                            · {oznakaPoglavja.naslov}
+                        </Typography>
+                    )}
+                </Stack>
+            )}
+            {oznakaPoglavja?.opis && (
+                <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ mb: 1, whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+                >
+                    {oznakaPoglavja.opis}
+                </Typography>
+            )}
         <Paper
             ref={okvirRef}
             elevation={0}
@@ -139,5 +223,6 @@ export default function AlbumPlatno({ albumId, javno = false }) {
                 </Box>
             )}
         </Paper>
+        </Box>
     );
 }

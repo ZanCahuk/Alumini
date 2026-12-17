@@ -5,3 +5,8 @@ spring.datasource.password=CHANGE_ME_TO
 jwt.secret=ZAMENJAJ_Z_SVOJIM_BASE64_KLJUCEM_VSAJ_32_BAJTOV== 
 #v powershell napisi: [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 })) in napisi v jwt.secret
 jwt.expiration-ms=86400000
+
+# Prvi administrator - ustvari se ob zagonu, ce v bazi se ni nobenega administratorja.
+alumini.admin.username=CHANGE_ME
+alumini.admin.email=CHANGE_ME@example.com
+alumini.admin.password=CHANGE_ME

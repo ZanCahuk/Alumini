@@ -8,6 +8,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Lob;
 import lombok.Data;
 
@@ -29,6 +31,12 @@ public class Slike {
 
     private LocalDateTime datumNalaganja;
 
+    // Lastnik slike: sliko vidi in ureja samo on (in administrator).
+    @ManyToOne
+    @JoinColumn(name = "lastnik_id")
+    @JsonIgnore
+    private User lastnik;
+
 
     public Slike( Integer id ,String name, String type, String size, byte[] podatkiSlike){
         this.id = id;
@@ -43,5 +51,10 @@ public class Slike {
     public Slike(){
 
         this.datumNalaganja = LocalDateTime.now();
+    }
+
+    @JsonIgnore
+    public String getLastnikUsername() {
+        return lastnik == null ? null : lastnik.getUsername();
     }
 }
