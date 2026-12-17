@@ -118,7 +118,7 @@ Ustrezna razmejitev obsega in ločevanje vidikov: kaj (specifikacija) je ločeno
 
 ## GitHub Issues
 
-**Tabla (GitHub Project):** _povezava še manjka_
+**Tabla (GitHub Project):**[tabela](https://github.com/users/ZanCahuk/projects/1)
 
 Zahtevnost je podana v točkah (1, 2, 3, 5, 8, 13, ...).
 
