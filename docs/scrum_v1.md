@@ -82,45 +82,41 @@ Album trenutno vsebuje eno platno, na katero uporabnik razporeja slike. Zgodba a
 
 ## Ocena specifikacije po okvirju EPIC
 
-Ocenjena je specifikacija zgodbe US-07 (opis, sprejemni kriteriji, naloge in podrobnosti implementacije v tem dokumentu). Izbrani dimenziji: Precise (P) in Compartmentalized (C). Kriteriji so prepisani s priložene slike okvira EPIC (*The EPIC Framework for Spec-Driven Development*, arXiv:2610.07534). Lestvica: 1 – sploh se ne strinjam, 2 – ne strinjam se, 3 – niti niti, 4 – strinjam se, 5 – popolnoma se strinjam.
+Ocenjena je specifikacija zgodbe US-07. Izbrani dimenziji: Precise (P) in Compartmentalized (C). Lestvica: 1 – sploh se ne strinjam, 2 – ne strinjam se, 3 – niti niti, 4 – strinjam se, 5 – popolnoma se strinjam.
 
-**Ocenjevalec:** VSI Člani
+<!-- **Ocenjevalec:** Vsi clani -->
 
 ### Dimenzija 1: Precise (P)
 
-Natančnost, popolnost in opredeljenost zahtev: ali je kaj predpostavljeno ali manjka in ali so vse odvisnosti navedene.
-
 | Kriterij | Ocena (1–5) | Utemeljitev |
 |---|---|---|
-| P1.1 Declared Assumptions & Dependencies | 4 | Stolpec »Odvisna od« navaja odvisnosti med nalogami, v »Given« je navedeno, da je uporabnik prijavljen in lastnik albuma. Odvisnosti od obstoječih delov (prijava z JWT, `Pravice.preveriUrejanjeAlbuma`) so omenjene samo v podrobnostih TASK-01, ne kot predpostavka zgodbe. |
-| P1.2 Explicit Constraint & Scope Boundaries | 4 | »Obseg« določa največ dve ravni, samo besedilne vsebine, brez videa in zvoka, album ima vsaj eno stran, naslov ima 1–100 znakov. Manjkajo omejitve, ki so v kodi (npr. največja dolžina opisa), in število strani ali poglavij. |
-| P1.3 Requirement/Task-Level Dependency & Risk Traceability | 3 | Odvisnosti so zapisane na ravni nalog (stolpec »Odvisna od«), ne pa na ravni posameznih kriterijev. Tveganja (npr. prenos obstoječih albumov na prvo stran, brisanje poglavja, ki se začne na strani) niso zapisana in niso povezana s kriteriji ali nalogami. |
-| P1.4 Dependency Verification & Failure-Mode Handling | 3 | Napake so opredeljene za neveljaven naslov (AC-02), obdobje (AC-05), tretjo raven (AC-03), tujega uporabnika in zasebni album (AC-10) ter zadnjo stran (AC-11). Ni opredeljeno, kaj se zgodi, če shranjevanje ne uspe, če poglavje ali stran ne obstaja ali če album urejata dva uporabnika hkrati. |
-| P2.1 Functional and User Requirement Coverage | 4 | Kriteriji pokrivajo ustvarjanje, urejanje, vrstni red in brisanje poglavij, podpoglavja, obdobje, časovnico, slike po straneh, strani, začetek poglavja na strani, obstoječe albume in javni ogled. Ni opredeljeno premikanje podpoglavja pod drugo poglavje. |
-| P2.2 Exceptional Behavior & Scope Definition | 3 | Obravnavane so napačne vrednosti in prepovedan dostop, ne pa robni primeri: album brez poglavij pri časovnici, neprijavljen uporabnik (`401`), brisanje poglavja s podpoglavji (AC-08 se ne ujema s trenutno kodo). |
-| P2.3 Technical, Operational & Quality Constraints | 2 | Ni nefunkcionalnih zahtev (odzivnost, število slik ali strani, dostopnost vmesnika, delovanje na mobilnih napravah). Tehnične omejitve so samo mimogrede v podrobnostih (npr. platno 1200 x 800 se ne omenja). |
-| P2.4 Dependency & Delivery Planning | 4 | Tabela nalog ima odgovorne člane, točke zahtevnosti, odvisnosti in povezave na GitHub Issues. Manjkajo roki, prioriteta in povezava do table. |
-| P2.5 Specification Completeness Management | 2 | Ni seznama odprtih vprašanj, sledenja spremembam ali statusa kriterijev. Znana neskladja (AC-08 proti kodi, 100 proti 150 znakov za naslov) niso zapisana. |
+| P1.1 Declared Assumptions & Dependencies | 4 | Odvisnosti med nalogami so v stolpcu »Odvisna od«, predpostavke (prijava, lastnik albuma) v »Given«. Odvisnost od obstoječe prijave in pravic je le v podrobnostih. |
+| P1.2 Explicit Constraint & Scope Boundaries | 4 | »Obseg« določa dve ravni, samo besedilo in najmanj eno stran, naslov ima 1–100 znakov. Manjkajo omejitve števila poglavij in strani. |
+| P1.3 Requirement/Task-Level Dependency & Risk Traceability | 3 | Odvisnosti so samo na ravni nalog, tveganja niso zapisana. |
+| P1.4 Dependency Verification & Failure-Mode Handling | 3 | Napačni podatki in prepovedan dostop so opredeljeni, neuspešno shranjevanje in hkratno urejanje pa ne. |
+| P2.1 Functional and User Requirement Coverage | 4 | Kriteriji pokrivajo poglavja, strani, časovnico, slike in javni ogled. Manjka premik podpoglavja k drugemu poglavju. |
+| P2.2 Exceptional Behavior & Scope Definition | 3 | Robni primeri (album brez poglavij, neprijavljen uporabnik, brisanje poglavja s podpoglavji) niso obravnavani. |
+| P2.3 Technical, Operational & Quality Constraints | 2 | Ni nefunkcionalnih zahtev (odzivnost, število slik, dostopnost). |
+| P2.4 Dependency & Delivery Planning | 4 | Tabela nalog ima odgovorne člane, točke, odvisnosti in Issue-e. Manjkajo roki in povezava do table. |
+| P2.5 Specification Completeness Management | 2 | Ni seznama odprtih vprašanj ali sledenja neskladjem. |
 
 ### Dimenzija 2: Compartmentalized (C)
 
-Ustrezna razmejitev obsega in ločevanje vidikov: kaj (specifikacija) je ločeno od kako (načrt) in dela (naloge).
-
 | Kriterij | Ocena (1–5) | Utemeljitev |
 |---|---|---|
-| C1.1 Behavioral Product Specification | 4 | Sprejemni kriteriji so zapisani kot Given/When/Then in opisujejo vedenje, ki ga uporabnik vidi. Nekateri vsebujejo tehnične podrobnosti (`400 Bad Request`, `403 Forbidden`, `404`). |
-| C1.2 Separation of Product & Project Concerns | 4 | Zgodba in kriteriji so ločeni od razdelkov »GitHub Issues« in »Podrobnosti implementacije«. Točke, odgovorni člani in odvisnosti niso pomešani s kriteriji. |
-| C1.3 Traceable Transition to Implementation | 3 | Podrobnosti nalog nadaljujejo opis in kriterije (entitete, končne točke, komponente), vendar nobena naloga ne navaja ID-jev kriterijev (AC-xx), ki jih izpolnjuje. |
-| C2.1 Technical Context & Implementation Foundations | 4 | Podrobnosti se sklicujejo na obstoječo kodo: `AlbumSlike`, `deleteByAlbumId`, `Pravice.preveriUrejanjeAlbuma`, `UrediAlbum.jsx`, `JavniAlbumiController`. Tehnološki sklad (Spring Boot, React, PostgreSQL) ni naveden v dokumentu. |
-| C2.2 Implementation Planning & Task Organization | 4 | Naloge so dobro organizirane: tabela ima odgovornega člana, točke, odvisnosti in povezavo na Issue, podrobnosti pa za vsako nalogo naštejejo, kaj nastane (entitete, končne točke, komponente, testi). Manjkajo pogoji, kdaj je naloga končana, in vrstni red po sprintih. |
-| C2.3 Requirements-to-Implementation Traceability | 2 | Povezava med kriteriji in nalogami ni zapisana. Iz besedila je razvidno le, da TASK-07 ustreza AC-11 in AC-12, TASK-04 pa AC-04, ostalo je treba uganiti. |
-| C2.4 Implementation Data Models & Evolution Planning | 4 | TASK-01 in TASK-07 našteta polja entitet `Poglavje` in `Stran`. Obstoječi podatki se prenesejo na prvo stran brez ročne selitve, ob brisanju poglavja se polje strani samo izprazni. Tipi in omejitve polj niso zapisani. |
+| C1.1 Behavioral Product Specification | 4 | Kriteriji so zapisani kot Given/When/Then in opisujejo vedenje. Nekateri vsebujejo HTTP kode. |
+| C1.2 Separation of Product & Project Concerns | 4 | Zgodba in kriteriji so ločeni od razdelkov »GitHub Issues« in »Podrobnosti implementacije«. |
+| C1.3 Traceable Transition to Implementation | 3 | Podrobnosti nadaljujejo kriterije, vendar naloge ne navajajo ID-jev kriterijev (AC-xx). |
+| C2.1 Technical Context & Implementation Foundations | 4 | Podrobnosti se sklicujejo na obstoječo kodo (`AlbumSlike`, `Pravice`, `UrediAlbum.jsx`). Tehnološki sklad ni naveden. |
+| C2.2 Implementation Planning & Task Organization | 4 | Naloge imajo člane, točke, odvisnosti in rezultate. Manjkajo pogoji, kdaj je naloga končana. |
+| C2.3 Requirements-to-Implementation Traceability | 2 | Povezava med kriteriji in nalogami ni zapisana. |
+| C2.4 Implementation Data Models & Evolution Planning | 4 | Polja `Poglavje` in `Stran` so našteta, obstoječi albumi se prenesejo na prvo stran. Tipi polj niso zapisani. |
 
 ## GitHub Issues
 
-**Tabla (GitHub Project):**[tabela](https://github.com/users/ZanCahuk/projects/1)
+**Tabla (GitHub Project):** _povezava še manjka_
 
-Zahtevnost je podana v točkah (1, 2, 3, 5, 8, 13, ...).
+Zahtevnost je podana v točkah (1, 2, 3, 5, 8).
 
 | Naloga | Issue | Odgovorni član | Zahtevnost | Odvisna od |
 |---|---|---|---|---|
