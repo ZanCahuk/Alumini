@@ -28,6 +28,7 @@ Spletna aplikacija za upravljanje zbirke slik in albumov (nalaganje slik, urejan
 
 - [Uporabniške zgodbe](docs/user-stories.md)
 - [Poročilo o testiranju](testiranje/porocilo_testiranja.md)
+- [Scrum v1: US-07 Strukturirani albumi](docs/scrum_v1.md) – sprejemni kriteriji AC-01 do AC-10 in naloge TASK-01 do TASK-07
 
 ---
 
@@ -100,6 +101,7 @@ Stolpec PU se sklicuje na tabelo pod [diagramom primerov uporabe](#diagram-prime
 | Objava albuma | preklop stanja Zaseben / Objavljen | PU10 | delno (stanje se shrani, vpliva na vidnost šele s feedom in računi) |
 | Postavitev slik v albumu | premik, sprememba velikosti in shranjevanje postavitve na platnu | – | implementirano (manjka v diagramu; rotacija načrtovana) |
 | Brisanje in urejanje albuma | sprememba podatkov in odstranitev albuma | – | implementirano (manjka v diagramu) |
+| Strukturirani albumi (US-07) | poglavja in podpoglavja (največ 2 ravni), več strani v albumu, časovnica; javni ogled strukture objavljenega albuma samo za branje | – | implementirano (slike so vezane na stran, poglavje se začne na izbrani strani) |
 | Feed in iskanje albumov | pregled, iskanje in ogled objavljenih albumov ostalih uporabnikov | PU11–PU13 | načrtovano |
 | Uporabniški profil | ogled profila in urejanje osebnih podatkov | PU14, PU15 | načrtovano |
 | Administracija | urejanje uporabniških profilov in albumov | PU16, PU17 | implementirano (brez dnevnika sprememb, obveščanja lastnika in zaznave sočasnih sprememb) |
@@ -491,7 +493,9 @@ Koordinate in velikosti so v logičnih enotah platna (1200 × 800), zato je post
 | `/slike/dodaj` | nalaganje slike |
 | `/slike/uredi/:id` | urejanje slike |
 | `/albumi` | pregled albumov in ogled posameznega albuma |
-| `/albumi/uredi/:id` | urejevalnik postavitve albuma |
+| `/albumi/uredi/:id` | urejevalnik postavitve albuma (strani, poglavja in podpoglavja) |
+| `/albumi/:id/casovnica` | časovnica albuma (samo lastnik ali administrator) |
+| `/objavljeni/:id` | javni ogled objavljenega albuma: zavihka Album (poglavja, strani) in Časovnica |
 | `*` | stran 404 |
 
 ### REST API
@@ -521,8 +525,32 @@ Osnovni naslov: `http://localhost:8080`
 | PUT | `/albumi/{id}` | urejanje albuma (tudi sprememba stanja objave) |
 | DELETE | `/albumi/{id}` | brisanje albuma |
 | DELETE | `/albumi` | brisanje vseh albumov |
-| GET | `/albumi/{id}/slike` | shranjena postavitev slik v albumu |
-| PUT | `/albumi/{id}/slike` | zamenjava celotne postavitve (seznam `slikaId`, `x`, `y`, `width`, `height`, `rotation`, `zIndex`) |
+| GET | `/albumi/{id}/slike?stranId=` | postavitev slik na strani albuma (brez `stranId`: prva stran) |
+| PUT | `/albumi/{id}/slike?stranId=` | zamenjava postavitve **ene strani** (seznam `slikaId`, `x`, `y`, `width`, `height`, `rotation`, `zIndex`); ostale strani ostanejo nespremenjene |
+
+**Poglavja in strani albuma** (samo lastnik ali administrator)
+
+| Metoda | Pot | Opis |
+|---|---|---|
+| GET | `/albumi/{id}/poglavja` | poglavja in podpoglavja po vrstnem redu |
+| POST | `/albumi/{id}/poglavja` | novo poglavje (`naslov` 1–100 znakov, neobvezno `opis`, `datumOd`, `datumDo`, `nadrejenoId`); 400 pri neveljavnem naslovu, `datumDo` pred `datumOd` ali tretji ravni |
+| PUT | `/albumi/{id}/poglavja/{poglavjeId}` | urejanje poglavja (enaka pravila kot pri dodajanju) |
+| DELETE | `/albumi/{id}/poglavja/{poglavjeId}` | brisanje poglavja; podpoglavja se premaknejo raven višje |
+| GET | `/albumi/{id}/strani` | strani albuma po vrstnem redu |
+| POST | `/albumi/{id}/strani` | nova stran |
+| PUT | `/albumi/{id}/strani/{stranId}` | nastavitev poglavja, ki se začne na strani |
+| PUT | `/albumi/{id}/strani/vrstni-red` | nov vrstni red strani (seznam ID-jev) |
+| DELETE | `/albumi/{id}/strani/{stranId}` | brisanje strani |
+
+**Javni del** (brez prijave; zaseben album ali album blokiranega lastnika vrne 404)
+
+| Metoda | Pot | Opis |
+|---|---|---|
+| GET | `/javno/albumi?q=&page=` | objavljeni albumi |
+| GET | `/javno/albumi/{id}` | en objavljen album |
+| GET | `/javno/albumi/{id}/strani` | strani objavljenega albuma |
+| GET | `/javno/albumi/{id}/slike?stranId=` | postavitev slik na strani objavljenega albuma |
+| GET | `/javno/albumi/{id}/poglavja` | poglavja objavljenega albuma (za seznam poglavij in časovnico) |
 
 Swagger UI: `http://localhost:8080/swagger-ui.html`
 
@@ -696,12 +724,16 @@ Dodana je nova mapa z unit testi zaledja in poročilom o testiranju:
 | `JwtServiceTest` | avtentikacija (JWT žetoni) | Žiga Raus |
 | `UrejanjeAlbumovTest`, `ObjavaAlbumovTest` | urejanje in objava albumov | Žan Čahuk |
 | `AdminUporabnikiControllerTest`, `PraviceTest` | administracija (PU16, PU17) | Uroš Kuhar |
+| `PoglavjeControllerTest` | poglavja: neveljaven naslov, datumi, tretja raven, tuj album (US-07: AC-01, AC-02, AC-03, AC-05, AC-10) | Uroš Kuhar |
+| `PostavitevPoglavijTest` | shranjevanje postavitve ene strani ohrani postavitve drugih poglavij (AC-06) | Uroš Kuhar |
+| `JavniOgledPoglavijTest` | javni ogled poglavij objavljenega albuma, 404 za zaseben album (AC-10, TASK-05) | Uroš Kuhar |
 
 Zagon (v mapi `Backend`):
 
 ```powershell
 .\mvnw.cmd test                                   # vsi testi
 .\mvnw.cmd test -Dtest=PraviceTest                # posamezen razred
+.\mvnw.cmd test "-Dtest=PoglavjeControllerTest,PostavitevPoglavijTest,JavniOgledPoglavijTest"   # testi US-07
 ```
 
 `AluminiApplicationTests` zažene celotno aplikacijo, zato potrebuje delujočo bazo (`docker compose up -d`) in pravilno nastavljen `application-local.properties`.
